@@ -21,7 +21,7 @@ import { RelevanceSync, agentUrl, listAgents, pushAgent, relevanceReady } from '
 import { RelevanceInbox } from './relevanceInbox';
 import { Storage } from './storage';
 import { Autopilot, withDefaults } from './autopilot';
-import type { AiProvider, TrainingData } from '../src/training/store';
+import { syncStaffNumbers, type AiProvider, type TrainingData } from '../src/training/store';
 import type { ApiMessage } from '../src/training/ai';
 import type { AutopilotStatus, Conversation, ConversationSummary } from '../src/autopilot/types';
 
@@ -588,8 +588,12 @@ export function createApiHandler(getEnv: () => Env): ApiHandler {
             const learned = cur.data.qas.filter((q) => q.learned && !have.has(q.id));
             if (learned.length) data = { ...data, qas: [...learned, ...data.qas] };
           }
-          const saved = await ap.db.setTraining(data);
-          relevanceSyncFor(ap, cfg.dataDir).schedule(cfg, data);
+          const saved = await ap.db.setTraining({
+            ...data,
+            whatsappRoutes: syncStaffNumbers(data.whatsappRoutes ?? []),
+          });
+          await ap.refreshStaffPhones(saved.data ?? data);
+          relevanceSyncFor(ap, cfg.dataDir).schedule(cfg, saved.data ?? data);
           return sendJson(res, 200, saved);
         }
       }

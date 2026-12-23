@@ -44,7 +44,7 @@ async function green<T>(
  * WhatsApp bans linked numbers that behave like bulk senders, so automatic replies stay within what one busy
  * receptionist could send, and a chat that keeps answering back instantly (another bot) is cut off.
  */
-const LIMITS = { perChatHour: 12, newChatsHour: 30, totalHour: 100 };
+const LIMITS = { perChatHour: 100, newChatsHour: 30, totalHour: 100 };
 const g = globalThis as {
   __almahyGreenGen?: number;
   __almahyGreenSent?: { chat: string; at: number }[];
@@ -235,8 +235,8 @@ export function toIncoming(n: Notification): Incoming | null {
 
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
-/** Brief pause so two messages sent together are answered as one, without holding a single message. */
-const QUIET_MS = 700;
+/** Answer as soon as the message arrives. A second message is handled next, in order. */
+const QUIET_MS = 0;
 
 function merge(msgs: Incoming[]): Incoming {
   const last = msgs[msgs.length - 1];
@@ -259,6 +259,10 @@ export function startGreenListener(
   const waiting = new Map<string, { msgs: Incoming[]; timer: ReturnType<typeof setTimeout> }>();
 
   const queue = (msg: Incoming) => {
+    if (QUIET_MS <= 0) {
+      onMessage(msg).catch((e: Error) => log('error', `Could not process a WhatsApp message: ${e.message}`));
+      return;
+    }
     const w = waiting.get(msg.from) ?? { msgs: [], timer: undefined as unknown as ReturnType<typeof setTimeout> };
     clearTimeout(w.timer);
     w.msgs.push(msg);
@@ -299,10 +303,10 @@ export function startGreenListener(
         });
         lastError = '';
         if (!n) continue;
-        await green(cfg, 'deleteNotification', { http: 'DELETE', suffix: `/${n.receiptId}` });
-        if (g.__almahyGreenGen !== gen) return;
         const msg = toIncoming(n);
         if (msg) deliver(msg);
+        await green(cfg, 'deleteNotification', { http: 'DELETE', suffix: `/${n.receiptId}` });
+        if (g.__almahyGreenGen !== gen) return;
       } catch (e) {
         const text = (e as Error).message;
         // 408: another listener (the one being replaced after a reload) still holds the long poll; just try again.

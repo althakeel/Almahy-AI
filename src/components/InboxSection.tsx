@@ -21,8 +21,8 @@ import { autopilotApi } from '../autopilot/client';
 import type { Conversation, ConversationSummary, ConvMedia, ConvMessage, ConvStatus } from '../autopilot/types';
 import type { TrainingStore } from '../training/store';
 
-const POLL_LIST_MS = 1500;
-const POLL_THREAD_MS = 1000;
+const POLL_LIST_MS = 400;
+const POLL_THREAD_MS = 400;
 
 export const STATUS_META: Record<ConvStatus, { label: string; cls: string }> = {
   ai: { label: 'AI handling', cls: 'bg-indigo-50 text-indigo-700 ring-indigo-200' },
@@ -670,6 +670,7 @@ export function InboxSection({
                   <p className="truncate text-[12.5px] text-[#667781]">
                     {conv.lineLabel} · {conv.staffName}
                     {conv.staffRole ? ` (${conv.staffRole})` : ''}
+                    {conv.staffPhone?.trim() ? ` · WhatsApp +${conv.staffPhone.replace(/\D/g, '')}` : ''}
                   </p>
                 </div>
               </div>

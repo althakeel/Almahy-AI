@@ -2239,6 +2239,12 @@ function readConfig(env) {
       // Pay-as-you-go accounts live in us-west-2; the others are us-east-1, eu-central-1 and ap-northeast-1.
       region: (pick(env, "RECALL_REGION") || "us-west-2").replace(/[^a-z0-9-]/gi, "")
     },
+    imagekit: {
+      publicKey: pick(env, "IMAGEKIT_PUBLIC_KEY"),
+      privateKey: pick(env, "IMAGEKIT_PRIVATE_KEY"),
+      urlEndpoint: pick(env, "IMAGEKIT_URL_ENDPOINT").replace(/\/+$/, ""),
+      id: pick(env, "IMAGEKIT_ID")
+    },
     publicUrl: pick(env, "PUBLIC_URL").replace(/\/+$/, ""),
     dataDir: resolve(pick(env, "DATA_DIR") || "./data")
   };
@@ -2426,6 +2432,10 @@ var CONNECTION_KEYS = {
   ZOOM_USER_ID: { secret: false },
   RECALL_API_KEY: { secret: true },
   RECALL_REGION: { secret: false },
+  IMAGEKIT_PUBLIC_KEY: { secret: false },
+  IMAGEKIT_PRIVATE_KEY: { secret: true },
+  IMAGEKIT_URL_ENDPOINT: { secret: false },
+  IMAGEKIT_ID: { secret: false },
   PUBLIC_URL: { secret: false }
 };
 var cache = /* @__PURE__ */ new Map();
@@ -2811,11 +2821,59 @@ async function callProvider(cfg, provider, model, messages, agentId) {
 }
 
 // server/whatsapp.ts
-import { createHmac } from "node:crypto";
+import { createHmac as createHmac2 } from "node:crypto";
 
 // server/chatFiles.ts
 import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { join as join2 } from "node:path";
+
+// server/imagekit.ts
+import { createHmac } from "node:crypto";
+var imageKitReady = (c) => Boolean(c.imagekit.privateKey && c.imagekit.urlEndpoint);
+var authHeader = (privateKey) => `Basic ${Buffer.from(`${privateKey}:`).toString("base64")}`;
+var endpointOf = (url) => url.replace(/\/+$/, "");
+async function checkImageKit(cfg) {
+  const r = await fetch("https://api.imagekit.io/v1/files?limit=1", {
+    headers: { Authorization: authHeader(cfg.imagekit.privateKey) },
+    signal: AbortSignal.timeout(2e4)
+  });
+  if (r.status === 401 || r.status === 403) throw new Error("ImageKit rejected the private key.");
+  if (!r.ok) throw new Error(`ImageKit check failed (${r.status}).`);
+  return "ImageKit is connected. WhatsApp photos, videos and PDFs are saved there as private files.";
+}
+async function uploadImageKit(cfg, bytes, mime, name) {
+  const form = new FormData();
+  form.append("file", new Blob([new Uint8Array(bytes)], { type: mime || "application/octet-stream" }), name);
+  form.append("fileName", name);
+  form.append("useUniqueFileName", "true");
+  form.append("folder", "/almahy/chat-files");
+  form.append("isPrivateFile", "true");
+  const r = await fetch("https://upload.imagekit.io/api/v1/files/upload", {
+    method: "POST",
+    headers: { Authorization: authHeader(cfg.imagekit.privateKey) },
+    body: form,
+    signal: AbortSignal.timeout(6e4)
+  });
+  const text = await r.text();
+  if (!r.ok) throw new Error(`ImageKit upload failed: ${text.slice(0, 160) || r.status}`);
+  const body = JSON.parse(text);
+  if (!body.fileId || !body.filePath) throw new Error("ImageKit upload did not return a file id.");
+  return { fileId: body.fileId, filePath: body.filePath };
+}
+function signedUrl(cfg, filePath, expireSeconds = 300) {
+  const endpoint = `${endpointOf(cfg.imagekit.urlEndpoint)}/`;
+  const path = filePath.replace(/^\/+/, "");
+  const expiry = Math.floor(Date.now() / 1e3) + expireSeconds;
+  const signature = createHmac("sha1", cfg.imagekit.privateKey).update(`${path}${expiry}`).digest("hex");
+  return `${endpoint}${path}?ik-t=${expiry}&ik-s=${signature}`;
+}
+async function downloadImageKit(cfg, filePath) {
+  const r = await fetch(signedUrl(cfg, filePath), { signal: AbortSignal.timeout(6e4) });
+  if (!r.ok) throw new Error(`ImageKit could not open that file (${r.status}).`);
+  return Buffer.from(await r.arrayBuffer());
+}
+
+// server/chatFiles.ts
 var MAX_CHAT_FILE = 20 * 1024 * 1024;
 var KINDS = {
   "image/jpeg": "image",
@@ -2841,7 +2899,7 @@ function safeFileName(name) {
   return (base2 || "file").slice(0, 80);
 }
 var idOk = (id) => /^f-[a-z0-9]+$/.test(id);
-async function saveChatFile(dir, bytes, mime, name) {
+async function saveChatFile(dir, bytes, mime, name, cfg) {
   if (!bytes.length) throw new Error("That file is empty.");
   if (bytes.length > MAX_CHAT_FILE) throw new Error("That file is larger than 20 MB.");
   const kind = chatFileKind(mime, name);
@@ -2857,17 +2915,29 @@ async function saveChatFile(dir, bytes, mime, name) {
     size: bytes.length
   };
   await writeFile(join2(folder, `${id}.bin`), bytes);
+  if (cfg && imageKitReady(cfg)) {
+    const uploaded = await uploadImageKit(cfg, bytes, media.mime, media.name);
+    media.imagekitFileId = uploaded.fileId;
+    media.imagekitPath = uploaded.filePath;
+  }
   await writeFile(join2(folder, `${id}.json`), JSON.stringify(media));
   return media;
 }
-async function readChatFile(dir, id) {
+async function readChatFile(dir, id, cfg, remote) {
   if (!idOk(id)) return null;
   try {
     const media = JSON.parse(await readFile(join2(dir, "chat-files", `${id}.json`), "utf8"));
     const bytes = await readFile(join2(dir, "chat-files", `${id}.bin`));
     return { media, bytes };
   } catch {
-    return null;
+    const media = remote?.id === id ? remote : null;
+    if (!media?.imagekitPath || !cfg || !imageKitReady(cfg)) return null;
+    try {
+      const bytes = await downloadImageKit(cfg, media.imagekitPath);
+      return { media, bytes };
+    } catch {
+      return null;
+    }
   }
 }
 
@@ -2890,7 +2960,7 @@ async function green(cfg, method, opts = {}) {
   }
   return text ? JSON.parse(text) : null;
 }
-var LIMITS = { perChatHour: 12, newChatsHour: 30, totalHour: 100 };
+var LIMITS = { perChatHour: 100, newChatsHour: 30, totalHour: 100 };
 var g = globalThis;
 var sentLog = () => g.__almahyGreenSent ??= [];
 var sentIds = () => g.__almahyGreenSentIds ??= /* @__PURE__ */ new Set();
@@ -3009,7 +3079,7 @@ function toIncoming(n) {
   };
 }
 var sleep = (ms) => new Promise((r) => setTimeout(r, ms));
-var QUIET_MS = 700;
+var QUIET_MS = 0;
 function merge(msgs) {
   const last = msgs[msgs.length - 1];
   const texts = msgs.map((m) => m.text).filter(Boolean);
@@ -3021,6 +3091,10 @@ function startGreenListener(getCfg, onMessage, log) {
   let lastError = "";
   const waiting = /* @__PURE__ */ new Map();
   const queue = (msg) => {
+    if (QUIET_MS <= 0) {
+      onMessage(msg).catch((e) => log("error", `Could not process a WhatsApp message: ${e.message}`));
+      return;
+    }
     const w = waiting.get(msg.from) ?? { msgs: [], timer: void 0 };
     clearTimeout(w.timer);
     w.msgs.push(msg);
@@ -3058,10 +3132,10 @@ function startGreenListener(getCfg, onMessage, log) {
         });
         lastError = "";
         if (!n) continue;
-        await green(cfg, "deleteNotification", { http: "DELETE", suffix: `/${n.receiptId}` });
-        if (g.__almahyGreenGen !== gen) return;
         const msg = toIncoming(n);
         if (msg) deliver(msg);
+        await green(cfg, "deleteNotification", { http: "DELETE", suffix: `/${n.receiptId}` });
+        if (g.__almahyGreenGen !== gen) return;
       } catch (e) {
         const text = e.message;
         if (text.includes("error 408")) {
@@ -3080,7 +3154,7 @@ function startGreenListener(getCfg, onMessage, log) {
 var lineReady = (cfg, lineId) => lineId === GREEN_LINE ? greenReady(cfg) : Boolean(cfg.whatsapp.token);
 function verifySignature(cfg, raw, header) {
   if (!cfg.whatsapp.appSecret || !header) return false;
-  const expected = "sha256=" + createHmac("sha256", cfg.whatsapp.appSecret).update(raw).digest("hex");
+  const expected = "sha256=" + createHmac2("sha256", cfg.whatsapp.appSecret).update(raw).digest("hex");
   return safeEqual(expected, header);
 }
 function parseWebhook(body) {
@@ -4816,6 +4890,33 @@ var DEFAULT_DATA = {
   testCount: 0,
   exported: false
 };
+function syncStaffPhone(route, phone = route.staffPhone ?? "") {
+  const next = phone.trim();
+  const previousNumbers = [route.staffPhone, route.whatsappNumber].map((value) => (value || "").trim()).filter((value, index, all) => value && value !== next && all.indexOf(value) === index);
+  let staffContact = route.staffContact || "";
+  for (const previous of previousNumbers) {
+    if (staffContact.includes(previous)) staffContact = staffContact.split(previous).join(next);
+    else {
+      const digits2 = previous.replace(/\D/g, "");
+      if (digits2.length >= 8) {
+        staffContact = staffContact.replace(
+          /\+?\d[\d\s-]{7,}\d/g,
+          (part) => part.replace(/\D/g, "") === digits2 ? next : part
+        );
+      }
+    }
+  }
+  staffContact = staffContact.replace(/\s·\s*$/, "").replace(/^\s·\s*/, "").replace(/\s·\s·\s/g, " \xB7 ").trim();
+  return {
+    ...route,
+    staffPhone: next || void 0,
+    whatsappNumber: next,
+    staffContact
+  };
+}
+function syncStaffNumbers(routes) {
+  return routes.map((route) => route.staffPhone?.trim() ? syncStaffPhone(route, route.staffPhone) : route);
+}
 var normalize = normalizeText;
 function lexiconFor(data) {
   return getLexicon(data.glossary ?? []);
@@ -4887,7 +4988,7 @@ function matchStaffRoute(message, data) {
   const chosen = bestStaffRoute(message, data) ?? routes[routes.length - 1];
   return {
     lineLabel: chosen.label,
-    whatsappNumber: chosen.whatsappNumber,
+    whatsappNumber: chosen.staffPhone?.trim() || chosen.whatsappNumber,
     staffName: chosen.staffName,
     staffRole: chosen.staffRole,
     staffContact: chosen.staffContact
@@ -5854,7 +5955,7 @@ function withDefaults(data) {
     ...data,
     glossary: data.glossary ?? [],
     examples: data.examples ?? [],
-    whatsappRoutes: data.whatsappRoutes?.length ? data.whatsappRoutes : DEFAULT_DATA.whatsappRoutes,
+    whatsappRoutes: syncStaffNumbers(data.whatsappRoutes?.length ? data.whatsappRoutes : DEFAULT_DATA.whatsappRoutes),
     settings: { ...DEFAULT_SETTINGS, ...data.settings ?? {} }
   };
 }
@@ -5908,6 +6009,18 @@ var Autopilot = class {
   sheets;
   async training() {
     return withDefaults((await this.db.getTraining()).data);
+  }
+  /** Existing chats keep the staff WhatsApp number copied when the chat started. Update them when that number changes. */
+  async refreshStaffPhones(data) {
+    const routes = data.whatsappRoutes ?? [];
+    for (const conv of await this.db.listConversations()) {
+      const route = routes.find((r) => r.staffName === conv.staffName) ?? routes.find((r) => r.label === conv.lineLabel);
+      if (!route) continue;
+      const phone = route.staffPhone?.trim() || "";
+      if ((conv.staffPhone || "") === phone) continue;
+      conv.staffPhone = phone || void 0;
+      await this.db.putConversation(conv);
+    }
   }
   /** One message at a time per conversation, so two quick messages never get crossed replies. */
   withLock(key, fn) {
@@ -5990,6 +6103,7 @@ var Autopilot = class {
       }
     }
     this.push(conv, { from: "ai", text, kind, delivered, note: [note, failure].filter(Boolean).join(" \xB7 ") || void 0 });
+    await this.db.putConversation(conv);
     if (!delivered) {
       await this.db.log({ level: "error", text: `Reply to ${conv.clientName || conv.clientPhone} failed. ${failure}`, convId: conv.id });
     }
@@ -6063,7 +6177,7 @@ ${list}`).catch(() => void 0);
     if (msg.file && !test) {
       try {
         const bytes = await downloadIncoming(cfg, msg);
-        media = await saveChatFile(cfg.dataDir, bytes, msg.file.mime, msg.file.name);
+        media = await saveChatFile(cfg.dataDir, bytes, msg.file.mime, msg.file.name, cfg);
       } catch (e) {
         fileNote = `File not saved: ${e.message}`;
       }
@@ -6075,7 +6189,7 @@ ${list}`).catch(() => void 0);
       note: fileNote || void 0
     });
     if (isNew) {
-      await this.db.log({ level: "info", text: `New chat from ${conv.clientName || "+" + conv.clientPhone} on ${conv.lineLabel}, assigned to ${conv.staffName}.`, convId: conv.id });
+      void this.db.log({ level: "info", text: `New chat from ${conv.clientName || "+" + conv.clientPhone} on ${conv.lineLabel}, assigned to ${conv.staffName}.`, convId: conv.id });
     }
     if (!test && msg.lineId && lineReady(cfg, msg.lineId)) {
       markRead(cfg, msg.lineId, msg.messageId, msg.from).catch(() => void 0);
@@ -6233,6 +6347,10 @@ ${list}`,
       this.assignLawyer(conv, data);
       if (instant && await this.bookNow(conv, data)) return;
       await this.offerMeeting(conv, data, local, lang);
+      return;
+    }
+    if (local.kind === "greeting" || local.kind === "qa" || local.kind === "document") {
+      await this.reply(conv, local.reply, local.kind, data);
       return;
     }
     if (aiReady) {
@@ -6721,7 +6839,7 @@ ${found.text.slice(0, 700)}${link}`);
       const conv = await this.db.getConversation(convId);
       if (!conv) throw new Error("Conversation not found.");
       if (conv.source === "relevance") throw new Error("This chat is answered in Relevance. Send the file from WhatsApp.");
-      const media = await saveChatFile(cfg.dataDir, bytes, mime, name);
+      const media = await saveChatFile(cfg.dataDir, bytes, mime, name, cfg);
       const noteText = caption.trim().slice(0, 1e3);
       let delivered = true;
       let note = "";
@@ -6758,7 +6876,15 @@ ${found.text.slice(0, 700)}${link}`);
     });
   }
   async chatFile(id) {
-    return readChatFile(this.getCfg().dataDir, id);
+    const cfg = this.getCfg();
+    const local = await readChatFile(cfg.dataDir, id, cfg);
+    if (local) return local;
+    const conversations = await this.db.listConversations();
+    for (const conv of conversations) {
+      const media = conv.messages.find((m) => m.media?.id === id)?.media;
+      if (media) return readChatFile(cfg.dataDir, id, cfg, media);
+    }
+    return null;
   }
   async staffReply(convId, text, learn) {
     return this.withLock(convId, async () => {
@@ -7218,6 +7344,16 @@ function createApiHandler(getEnv) {
         await ap.db.log({ level: "info", text: "AI receptionist test call started from the Connections page." });
         return sendJson(res, 200, { joinUrl: m.joinUrl, botId });
       }
+      if (path === "/api/connections/imagekit/test" && method === "POST") {
+        if (!imageKitReady(cfg)) {
+          return sendJson(res, 200, { ok: false, detail: "Enter the ImageKit private key and URL endpoint first." });
+        }
+        try {
+          return sendJson(res, 200, { ok: true, detail: await checkImageKit(cfg) });
+        } catch (e) {
+          return sendJson(res, 200, { ok: false, detail: e.message });
+        }
+      }
       if (path === "/api/connections/greenapi/test" && method === "POST") {
         if (!greenReady(cfg)) {
           return sendJson(res, 200, { ok: false, detail: "Enter the Instance ID and API token first." });
@@ -7276,6 +7412,7 @@ function createApiHandler(getEnv) {
           sheet: sheetReady(cfg),
           zoom: zoomReady(cfg),
           recall: recallReady(cfg),
+          imagekit: imageKitReady(cfg),
           publicUrl: cfg.publicUrl,
           webhookUrl: `${origin}/webhook/whatsapp`,
           counts: {
@@ -7300,8 +7437,12 @@ function createApiHandler(getEnv) {
             const learned = cur.data.qas.filter((q) => q.learned && !have.has(q.id));
             if (learned.length) data = { ...data, qas: [...learned, ...data.qas] };
           }
-          const saved = await ap.db.setTraining(data);
-          relevanceSyncFor(ap, cfg.dataDir).schedule(cfg, data);
+          const saved = await ap.db.setTraining({
+            ...data,
+            whatsappRoutes: syncStaffNumbers(data.whatsappRoutes ?? [])
+          });
+          await ap.refreshStaffPhones(saved.data ?? data);
+          relevanceSyncFor(ap, cfg.dataDir).schedule(cfg, saved.data ?? data);
           return sendJson(res, 200, saved);
         }
       }

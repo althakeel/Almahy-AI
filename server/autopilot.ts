@@ -29,6 +29,7 @@ import {
   bestStaffRoute,
   clientConcepts,
   matchStaffRoute,
+  syncStaffNumbers,
   wrapReply,
 } from '../src/training/store';
 import type { Decision, Lang, QA, TrainingData, WhatsAppRoute } from '../src/training/store';
@@ -118,7 +119,7 @@ export function withDefaults(data: TrainingData | null | undefined): TrainingDat
     ...data,
     glossary: data.glossary ?? [],
     examples: data.examples ?? [],
-    whatsappRoutes: data.whatsappRoutes?.length ? data.whatsappRoutes : DEFAULT_DATA.whatsappRoutes,
+    whatsappRoutes: syncStaffNumbers(data.whatsappRoutes?.length ? data.whatsappRoutes : DEFAULT_DATA.whatsappRoutes),
     settings: { ...DEFAULT_SETTINGS, ...(data.settings ?? {}) },
   };
 }
@@ -174,6 +175,19 @@ export class Autopilot {
 
   async training(): Promise<TrainingData> {
     return withDefaults((await this.db.getTraining()).data);
+  }
+
+  /** Existing chats keep the staff WhatsApp number copied when the chat started. Update them when that number changes. */
+  async refreshStaffPhones(data: TrainingData) {
+    const routes = data.whatsappRoutes ?? [];
+    for (const conv of await this.db.listConversations()) {
+      const route = routes.find((r) => r.staffName === conv.staffName) ?? routes.find((r) => r.label === conv.lineLabel);
+      if (!route) continue;
+      const phone = route.staffPhone?.trim() || '';
+      if ((conv.staffPhone || '') === phone) continue;
+      conv.staffPhone = phone || undefined;
+      await this.db.putConversation(conv);
+    }
   }
 
   /** One message at a time per conversation, so two quick messages never get crossed replies. */
@@ -262,6 +276,8 @@ export class Autopilot {
       }
     }
     this.push(conv, { from: 'ai', text, kind, delivered, note: [note, failure].filter(Boolean).join(' · ') || undefined });
+    // Save at once so the dashboard shows the reply while any staff alert is still being sent.
+    await this.db.putConversation(conv);
     if (!delivered) {
       await this.db.log({ level: 'error', text: `Reply to ${conv.clientName || conv.clientPhone} failed. ${failure}`, convId: conv.id });
     }
@@ -358,7 +374,7 @@ export class Autopilot {
       note: fileNote || undefined,
     });
     if (isNew) {
-      await this.db.log({ level: 'info', text: `New chat from ${conv.clientName || '+' + conv.clientPhone} on ${conv.lineLabel}, assigned to ${conv.staffName}.`, convId: conv.id });
+      void this.db.log({ level: 'info', text: `New chat from ${conv.clientName || '+' + conv.clientPhone} on ${conv.lineLabel}, assigned to ${conv.staffName}.`, convId: conv.id });
     }
 
     if (!test && msg.lineId && lineReady(cfg, msg.lineId)) {
@@ -554,6 +570,12 @@ export class Autopilot {
       this.assignLawyer(conv, data);
       if (instant && (await this.bookNow(conv, data))) return;
       await this.offerMeeting(conv, data, local, lang);
+      return;
+    }
+
+    // A taught answer is already ready. Send it now instead of waiting for the model to rewrite it.
+    if (local.kind === 'greeting' || local.kind === 'qa' || local.kind === 'document') {
+      await this.reply(conv, local.reply, local.kind, data);
       return;
     }
 

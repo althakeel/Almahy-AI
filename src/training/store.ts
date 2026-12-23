@@ -355,18 +355,50 @@ function upgradeSettings(saved: Partial<AssistantSettings> | undefined): Assista
   };
 }
 
+/** Keep the staff WhatsApp number, the line number, and the phone inside the contact line the same. */
+export function syncStaffPhone(route: WhatsAppRoute, phone = route.staffPhone ?? ''): WhatsAppRoute {
+  const next = phone.trim();
+  const previousNumbers = [route.staffPhone, route.whatsappNumber]
+    .map((value) => (value || '').trim())
+    .filter((value, index, all) => value && value !== next && all.indexOf(value) === index);
+  let staffContact = route.staffContact || '';
+  for (const previous of previousNumbers) {
+    if (staffContact.includes(previous)) staffContact = staffContact.split(previous).join(next);
+    else {
+      const digits = previous.replace(/\D/g, '');
+      if (digits.length >= 8) {
+        staffContact = staffContact.replace(/\+?\d[\d\s-]{7,}\d/g, (part) =>
+          part.replace(/\D/g, '') === digits ? next : part
+        );
+      }
+    }
+  }
+  staffContact = staffContact.replace(/\s·\s*$/, '').replace(/^\s·\s*/, '').replace(/\s·\s·\s/g, ' · ').trim();
+  return {
+    ...route,
+    staffPhone: next || undefined,
+    whatsappNumber: next,
+    staffContact,
+  };
+}
+
+export function syncStaffNumbers(routes: WhatsAppRoute[]): WhatsAppRoute[] {
+  return routes.map((route) => (route.staffPhone?.trim() ? syncStaffPhone(route, route.staffPhone) : route));
+}
+
 function load(): TrainingData {
   try {
     const raw = localStorage.getItem(KEY);
     if (!raw) return DEFAULT_DATA;
     const parsed = JSON.parse(raw) as Partial<TrainingData>;
+    const routes =
+      Array.isArray(parsed.whatsappRoutes) && parsed.whatsappRoutes.length > 0
+        ? parsed.whatsappRoutes
+        : DEFAULT_WHATSAPP_ROUTES;
     return {
       ...DEFAULT_DATA,
       ...parsed,
-      whatsappRoutes:
-        Array.isArray(parsed.whatsappRoutes) && parsed.whatsappRoutes.length > 0
-          ? parsed.whatsappRoutes
-          : DEFAULT_WHATSAPP_ROUTES,
+      whatsappRoutes: syncStaffNumbers(routes),
       settings: upgradeSettings(parsed.settings),
     };
   } catch {
@@ -455,7 +487,18 @@ export function useTrainingStore() {
   const updateWhatsappRoute = useCallback((id: string, patch: Partial<WhatsAppRoute>) => {
     setData((d) => ({
       ...d,
-      whatsappRoutes: d.whatsappRoutes.map((r) => (r.id === id ? { ...r, ...patch } : r)),
+      whatsappRoutes: d.whatsappRoutes.map((r) => {
+        if (r.id !== id) return r;
+        const next = { ...r, ...patch };
+        if (!('staffPhone' in patch)) return next;
+        const synced = syncStaffPhone(r, patch.staffPhone ?? '');
+        return {
+          ...next,
+          staffPhone: synced.staffPhone,
+          whatsappNumber: synced.whatsappNumber,
+          staffContact: 'staffContact' in patch ? next.staffContact : synced.staffContact,
+        };
+      }),
     }));
   }, []);
   const deleteWhatsappRoute = useCallback((id: string) => {
@@ -508,6 +551,7 @@ export function useTrainingStore() {
       ...incoming,
       glossary: Array.isArray(incoming.glossary) ? incoming.glossary : [],
       examples: Array.isArray(incoming.examples) ? incoming.examples : [],
+      whatsappRoutes: syncStaffNumbers(incoming.whatsappRoutes ?? []),
       settings: upgradeSettings(incoming.settings),
     });
   }, []);
@@ -701,7 +745,7 @@ export function matchStaffRoute(
   const chosen = bestStaffRoute(message, data) ?? routes[routes.length - 1];
   return {
     lineLabel: chosen.label,
-    whatsappNumber: chosen.whatsappNumber,
+    whatsappNumber: chosen.staffPhone?.trim() || chosen.whatsappNumber,
     staffName: chosen.staffName,
     staffRole: chosen.staffRole,
     staffContact: chosen.staffContact,

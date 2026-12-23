@@ -990,7 +990,7 @@ const WhatsAppRoutingCard: React.FC<{ store: TrainingStore }> = ({ store }) => {
                     r.staffPhone?.trim() ? 'bg-emerald-50 text-emerald-700' : 'bg-amber-50 text-amber-800'
                   }`}
                 >
-                  {r.staffPhone?.trim() ? 'WhatsApp alerts on' : 'No WhatsApp number'}
+                  {r.staffPhone?.trim() ? r.staffPhone.trim() : 'No WhatsApp number'}
                 </span>
                 <button
                   type="button"

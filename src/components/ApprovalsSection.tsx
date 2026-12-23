@@ -134,7 +134,7 @@ export const ApprovalsSection: React.FC<ApprovalsSectionProps> = ({
         <div className="lg:col-span-8 rounded-xl border border-slate-200 bg-white shadow-xs p-5 flex flex-col justify-between min-h-[460px]">
           {!selected ? (
             <div className="m-auto text-sm text-slate-500">
-              Select an item from the queue to inspect.
+              {approvals.length === 0 ? 'No drafts are waiting for approval.' : 'Select an item from the queue to inspect.'}
             </div>
           ) : (
             <>
