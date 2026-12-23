@@ -19,3 +19,7 @@ The dashboard runs at `http://localhost:3000/`.
 Do not commit `.env.local` or the `data` folder. Those hold passwords, API keys, chats, and uploaded files.
 
 Keys saved on the Connections page are stored in `data/connections.json`.
+
+## Vercel
+
+Set `DASHBOARD_PASSWORD` in the Vercel project environment variables. The sign-in check runs at `/api/auth/check`. A `VITE_` prefix is not used for this password.

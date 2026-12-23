@@ -59,7 +59,8 @@ const pick = (env: Env, ...keys: string[]) => {
 export function readConfig(env: Env): ServerConfig {
   const password = pick(env, 'DASHBOARD_PASSWORD', 'VITE_DASHBOARD_PASSWORD');
   return {
-    password: password || 'almahy-2026',
+    // A public host must not fall back to the local sample password.
+    password: password || (env.VERCEL ? '' : 'almahy-2026'),
     passwordFromEnv: Boolean(password),
     openaiKey: pick(env, 'OPENAI_API_KEY'),
     openaiBaseUrl: (pick(env, 'OPENAI_BASE_URL') || 'https://api.openai.com/v1').replace(/\/+$/, ''),

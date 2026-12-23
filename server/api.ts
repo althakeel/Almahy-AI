@@ -110,29 +110,32 @@ export function createApiHandler(getEnv: () => Env): ApiHandler {
     const ap = autopilotFor(getConfig);
     await relevanceInboxFor(ap, cfg.dataDir).sync(cfg, await ap.training());
   };
-  // The dev server reloads this module on every change; the previous copy's timer must stop, or stale copies keep
-  // polling Relevance (hitting its rate limit) and saving chats from their own outdated memory.
-  const timers = globalThis as { __almahyRelevancePoll?: ReturnType<typeof setInterval> };
-  clearInterval(timers.__almahyRelevancePoll);
-  timers.__almahyRelevancePoll = setInterval(() => void pollRelevance().catch(() => undefined), 15_000);
-  timers.__almahyRelevancePoll.unref();
-  const summaries = globalThis as { __almahyZoomSummaries?: ReturnType<typeof setInterval> };
-  clearInterval(summaries.__almahyZoomSummaries);
-  summaries.__almahyZoomSummaries = setInterval(
-    () => void autopilotFor(getConfig).collectMeetingSummaries().catch(() => undefined),
-    5 * 60_000
-  );
-  summaries.__almahyZoomSummaries.unref();
-  const approvals = globalThis as { __almahyApprovals?: ReturnType<typeof setInterval> };
-  clearInterval(approvals.__almahyApprovals);
-  approvals.__almahyApprovals = setInterval(() => void autopilotFor(getConfig).expireApprovals().catch(() => undefined), 20_000);
-  approvals.__almahyApprovals.unref();
+  // Vercel functions are short-lived, so the always-on WhatsApp listener stays on the local or cloud server.
+  if (!process.env.VERCEL) {
+    // The dev server reloads this module on every change; the previous copy's timer must stop, or stale copies keep
+    // polling Relevance (hitting its rate limit) and saving chats from their own outdated memory.
+    const timers = globalThis as { __almahyRelevancePoll?: ReturnType<typeof setInterval> };
+    clearInterval(timers.__almahyRelevancePoll);
+    timers.__almahyRelevancePoll = setInterval(() => void pollRelevance().catch(() => undefined), 15_000);
+    timers.__almahyRelevancePoll.unref();
+    const summaries = globalThis as { __almahyZoomSummaries?: ReturnType<typeof setInterval> };
+    clearInterval(summaries.__almahyZoomSummaries);
+    summaries.__almahyZoomSummaries = setInterval(
+      () => void autopilotFor(getConfig).collectMeetingSummaries().catch(() => undefined),
+      5 * 60_000
+    );
+    summaries.__almahyZoomSummaries.unref();
+    const approvals = globalThis as { __almahyApprovals?: ReturnType<typeof setInterval> };
+    clearInterval(approvals.__almahyApprovals);
+    approvals.__almahyApprovals = setInterval(() => void autopilotFor(getConfig).expireApprovals().catch(() => undefined), 20_000);
+    approvals.__almahyApprovals.unref();
 
-  startGreenListener(
-    getConfig,
-    (msg) => autopilotFor(getConfig).handleIncoming(msg),
-    (level, text) => void autopilotFor(getConfig).db.log({ level, text })
-  );
+    startGreenListener(
+      getConfig,
+      (msg) => autopilotFor(getConfig).handleIncoming(msg),
+      (level, text) => void autopilotFor(getConfig).db.log({ level, text })
+    );
+  }
 
   const handle = async (req: IncomingMessage, res: ServerResponse, next: Next) => {
     const url = new URL(req.url ?? '/', 'http://local');

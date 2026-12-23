@@ -28,6 +28,8 @@ export function LoginGate({ children }: { children: React.ReactNode }) {
         setAuthed(true);
       } else if (r.status === 429) {
         setError('Too many attempts. Wait a minute and try again. · محاولات كثيرة، يرجى الانتظار دقيقة.');
+      } else if (r.status === 404) {
+        setError('The dashboard server is not connected. · خادم لوحة التحكم غير متصل.');
       } else {
         setError('That password is not correct. Try again. · كلمة المرور غير صحيحة.');
       }
