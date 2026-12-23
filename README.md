@@ -22,4 +22,4 @@ Keys saved on the Connections page are stored in `data/connections.json`.
 
 ## Vercel
 
-Set `DASHBOARD_PASSWORD` in the Vercel project environment variables. The sign-in check runs at `/api/auth/check`. A `VITE_` prefix is not used for this password.
+Set `DASHBOARD_PASSWORD` in the Vercel project environment variables. The sign-in check runs at `/api/auth/check`. Use `DASHBOARD_PASSWORD`, without a `VITE_` prefix.

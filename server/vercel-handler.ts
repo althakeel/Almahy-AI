@@ -1,14 +1,12 @@
 import type { IncomingMessage, ServerResponse } from 'node:http';
-import { createApiHandler } from '../server/api';
+import { createApiHandler } from './api';
 
 if (!process.env.DATA_DIR) process.env.DATA_DIR = '/tmp/almahy-data';
 
 const api = createApiHandler(() => process.env as Record<string, string | undefined>);
 
-/** Vercel entry for the dashboard API, including the sign-in check. */
+/** Bundled Vercel entry. The original request path is kept by the rewrite in vercel.json. */
 export default function handler(req: IncomingMessage, res: ServerResponse) {
-  const url = req.url ?? '/';
-  if (url.startsWith('/api/webhook/')) req.url = url.replace('/api/webhook/', '/webhook/');
   return api(req, res, () => {
     res.statusCode = 404;
     res.setHeader('Content-Type', 'application/json');

@@ -15,6 +15,15 @@ export function sendText(res: ServerResponse, status: number, text: string) {
 }
 
 export function readRawBody(req: IncomingMessage, limit: number): Promise<Buffer> {
+  // Vercel may already have read and parsed the body before the handler runs.
+  const parsed = (req as IncomingMessage & { body?: unknown }).body;
+  if (parsed !== undefined && (req.readableEnded || req.complete)) {
+    const buf = Buffer.isBuffer(parsed)
+      ? parsed
+      : Buffer.from(typeof parsed === 'string' ? parsed : JSON.stringify(parsed));
+    if (buf.length > limit) return Promise.reject(new Error('too_large'));
+    return Promise.resolve(buf);
+  }
   return new Promise((resolve, reject) => {
     let size = 0;
     const parts: Buffer[] = [];
@@ -64,5 +73,5 @@ export function rateLimiter(max: number) {
 export function clientIp(req: IncomingMessage): string {
   const fwd = req.headers['x-forwarded-for'];
   const first = Array.isArray(fwd) ? fwd[0] : fwd?.split(',')[0];
-  return (first || req.socket.remoteAddress || 'unknown').trim();
+  return (first || req.socket?.remoteAddress || 'unknown').trim();
 }
