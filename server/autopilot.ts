@@ -598,11 +598,6 @@ export class Autopilot {
       }
     }
 
-    if (local.kind === 'qa' || local.kind === 'document' || local.kind === 'greeting') {
-      await this.reply(conv, local.reply, local.kind, data);
-      return;
-    }
-
     this.assignLawyer(conv, data);
     await this.reply(conv, this.withCallOffer(conv, data, local.reply), 'unknown', data);
     conv.status = 'needs_staff';

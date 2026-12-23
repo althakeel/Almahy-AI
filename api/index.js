@@ -2872,6 +2872,32 @@ async function downloadImageKit(cfg, filePath) {
   if (!r.ok) throw new Error(`ImageKit could not open that file (${r.status}).`);
   return Buffer.from(await r.arrayBuffer());
 }
+var STATE_FOLDER = "/almahy/state";
+async function uploadStateFile(cfg, name, body) {
+  const form = new FormData();
+  form.append("file", new Blob([body], { type: "application/json" }), name);
+  form.append("fileName", name);
+  form.append("useUniqueFileName", "false");
+  form.append("overwriteFile", "true");
+  form.append("folder", STATE_FOLDER);
+  form.append("isPrivateFile", "true");
+  const r = await fetch("https://upload.imagekit.io/api/v1/files/upload", {
+    method: "POST",
+    headers: { Authorization: authHeader(cfg.imagekit.privateKey) },
+    body: form,
+    signal: AbortSignal.timeout(6e4)
+  });
+  if (!r.ok) {
+    const text = await r.text();
+    throw new Error(`ImageKit state upload failed: ${text.slice(0, 160) || r.status}`);
+  }
+}
+async function downloadStateFile(cfg, name) {
+  const r = await fetch(signedUrl(cfg, `${STATE_FOLDER}/${name}`), { signal: AbortSignal.timeout(3e4) });
+  if (r.status === 404) return null;
+  if (!r.ok) throw new Error(`ImageKit could not open the dashboard file (${r.status}).`);
+  return r.text();
+}
 
 // server/chatFiles.ts
 var MAX_CHAT_FILE = 20 * 1024 * 1024;
@@ -5615,7 +5641,7 @@ var RelevanceInbox = class {
 };
 
 // server/storage.ts
-import { mkdir as mkdir2, readFile as readFile2, rename, writeFile as writeFile2 } from "node:fs/promises";
+import { mkdir as mkdir2, readFile as readFile2, rename, stat, writeFile as writeFile2 } from "node:fs/promises";
 import { join as join3 } from "node:path";
 var DEFAULTS = {
   training: { version: 0, updatedAt: "", data: null },
@@ -5625,15 +5651,89 @@ var DEFAULTS = {
 var MAX_ACTIVITY = 500;
 var MAX_MESSAGES = 300;
 var Storage = class {
-  constructor(dir) {
+  constructor(dir, remote) {
     this.dir = dir;
+    this.remote = remote;
   }
   cache = {};
   writing = /* @__PURE__ */ new Map();
+  meta = {};
+  metaLoaded = false;
+  pulledAt = 0;
+  pulling = null;
   file(name) {
     return join3(this.dir, `${name}.json`);
   }
+  metaFile() {
+    return join3(this.dir, "cloud-meta.json");
+  }
+  async loadMeta() {
+    if (this.metaLoaded) return;
+    this.metaLoaded = true;
+    try {
+      this.meta = JSON.parse(await readFile2(this.metaFile(), "utf8"));
+    } catch {
+      this.meta = {};
+    }
+  }
+  async saveMeta() {
+    await mkdir2(this.dir, { recursive: true });
+    await writeFile2(this.metaFile(), JSON.stringify(this.meta), "utf8");
+  }
+  async fileExists(name) {
+    try {
+      await stat(this.file(name));
+      return true;
+    } catch {
+      return false;
+    }
+  }
+  /** Pulls a newer shared copy when the live site or another server saved one. */
+  async pullRemote() {
+    if (!this.remote) return;
+    if (Date.now() - this.pulledAt < 2e3) return;
+    if (this.pulling) return this.pulling;
+    this.pulling = (async () => {
+      await this.loadMeta();
+      const names = ["training", "conversations", "activity"];
+      for (const name of names) {
+        try {
+          const remote = await this.remote.read(name);
+          if (!remote?.updatedAt) continue;
+          const localAt = this.meta[name] || "";
+          const exists = this.cache[name] !== void 0 || await this.fileExists(name);
+          if (exists && (!localAt || remote.updatedAt <= localAt)) continue;
+          if (name === "training") this.cache.training = remote.data;
+          else if (name === "conversations") this.cache.conversations = remote.data;
+          else this.cache.activity = remote.data;
+          await mkdir2(this.dir, { recursive: true });
+          await writeFile2(this.file(name), JSON.stringify(remote.data), "utf8");
+          this.meta[name] = remote.updatedAt;
+        } catch {
+        }
+      }
+      await this.saveMeta().catch(() => void 0);
+      this.pulledAt = Date.now();
+    })().finally(() => {
+      this.pulling = null;
+    });
+    return this.pulling;
+  }
+  /** Uploads the current office files once, so the live dashboard can show the same chats. */
+  async publishAll() {
+    if (!this.remote) return;
+    await this.loadMeta();
+    const names = ["training", "conversations", "activity"];
+    for (const name of names) {
+      const data = await this.load(name);
+      const updatedAt = (/* @__PURE__ */ new Date()).toISOString();
+      this.meta[name] = updatedAt;
+      await this.remote.write(name, updatedAt, data).catch(() => void 0);
+    }
+    await this.saveMeta().catch(() => void 0);
+  }
   async load(name) {
+    await this.pullRemote();
     if (this.cache[name] !== void 0) return this.cache[name];
     try {
       const raw = await readFile2(this.file(name), "utf8");
@@ -5653,8 +5753,15 @@ var Storage = class {
       await writeFile2(tmp, JSON.stringify(this.cache[name]), "utf8");
       await rename(tmp, target);
     });
-    this.writing.set(name, next.catch(() => void 0));
-    return next;
+    const saved = next.then(async () => {
+      if (!this.remote) return;
+      const updatedAt = (/* @__PURE__ */ new Date()).toISOString();
+      this.meta[name] = updatedAt;
+      await this.saveMeta().catch(() => void 0);
+      await this.remote.write(name, updatedAt, this.cache[name]).catch(() => void 0);
+    });
+    this.writing.set(name, saved.catch(() => void 0));
+    return saved;
   }
   /* Training */
   async getTraining() {
@@ -6371,10 +6478,6 @@ ${list}`,
         await this.db.log({ level: "warning", text: `AI unavailable, used taught answers only: ${e.message}`, convId: conv.id });
       }
     }
-    if (local.kind === "qa" || local.kind === "document" || local.kind === "greeting") {
-      await this.reply(conv, local.reply, local.kind, data);
-      return;
-    }
     this.assignLawyer(conv, data);
     await this.reply(conv, this.withCallOffer(conv, data, local.reply), "unknown", data);
     conv.status = "needs_staff";
@@ -6965,11 +7068,29 @@ ${found.text.slice(0, 700)}${link}`);
 
 // server/api.ts
 var instances = /* @__PURE__ */ new Map();
+function remoteFor(getCfg) {
+  return {
+    async read(name) {
+      const cfg = getCfg();
+      if (!imageKitReady(cfg)) return null;
+      const raw = await downloadStateFile(cfg, `${name}.json`);
+      if (!raw) return null;
+      const parsed = JSON.parse(raw);
+      if (!parsed || typeof parsed.updatedAt !== "string" || parsed.data === void 0) return null;
+      return { updatedAt: parsed.updatedAt, data: parsed.data };
+    },
+    async write(name, updatedAt, data) {
+      const cfg = getCfg();
+      if (!imageKitReady(cfg)) return;
+      await uploadStateFile(cfg, `${name}.json`, JSON.stringify({ updatedAt, data }));
+    }
+  };
+}
 function autopilotFor(getCfg) {
   const dir = getCfg().dataDir;
   let ap = instances.get(dir);
   if (!ap) {
-    ap = new Autopilot(getCfg, new Storage(dir));
+    ap = new Autopilot(getCfg, new Storage(dir, remoteFor(getCfg)));
     instances.set(dir, ap);
   }
   return ap;
@@ -6998,7 +7119,7 @@ function summary(c) {
   const lastText = last?.media ? `${last.media.kind === "pdf" ? "PDF" : last.media.kind === "video" ? "Video" : "Photo"}${last.text && last.text !== last.media.name ? `: ${last.text}` : ""}` : last?.text ?? "";
   const alert = [...messages].reverse().find((m) => m.from === "system" && /notified on WhatsApp|could not be notified|Could not notify/.test(m.text));
   const staffAlert = !alert ? void 0 : /notified on WhatsApp/.test(alert.text) ? "sent" : "missed";
-  return { ...rest, lastText, lastFrom: last?.from ?? "client", staffAlert };
+  return { ...rest, lastText, lastFrom: last?.from ?? "client", lastDelivered: last?.delivered, staffAlert };
 }
 function validTraining(d) {
   const t = d;
@@ -7046,6 +7167,7 @@ function createApiHandler(getEnv) {
       (msg) => autopilotFor(getConfig).handleIncoming(msg),
       (level, text) => void autopilotFor(getConfig).db.log({ level, text })
     );
+    void autopilotFor(getConfig).db.publishAll();
   }
   const handle = async (req, res, next) => {
     const url = new URL(req.url ?? "/", "http://local");

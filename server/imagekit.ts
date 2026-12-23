@@ -56,3 +56,34 @@ export async function downloadImageKit(cfg: ServerConfig, filePath: string): Pro
   if (!r.ok) throw new Error(`ImageKit could not open that file (${r.status}).`);
   return Buffer.from(await r.arrayBuffer());
 }
+
+const STATE_FOLDER = '/almahy/state';
+
+/** Replaces one private dashboard file so the office computer and the live site can share chats. */
+export async function uploadStateFile(cfg: ServerConfig, name: string, body: string): Promise<void> {
+  const form = new FormData();
+  form.append('file', new Blob([body], { type: 'application/json' }), name);
+  form.append('fileName', name);
+  form.append('useUniqueFileName', 'false');
+  form.append('overwriteFile', 'true');
+  form.append('folder', STATE_FOLDER);
+  form.append('isPrivateFile', 'true');
+  const r = await fetch('https://upload.imagekit.io/api/v1/files/upload', {
+    method: 'POST',
+    headers: { Authorization: authHeader(cfg.imagekit.privateKey) },
+    body: form,
+    signal: AbortSignal.timeout(60_000),
+  });
+  if (!r.ok) {
+    const text = await r.text();
+    throw new Error(`ImageKit state upload failed: ${text.slice(0, 160) || r.status}`);
+  }
+}
+
+/** Reads one private dashboard file. Missing files return null. */
+export async function downloadStateFile(cfg: ServerConfig, name: string): Promise<string | null> {
+  const r = await fetch(signedUrl(cfg, `${STATE_FOLDER}/${name}`), { signal: AbortSignal.timeout(30_000) });
+  if (r.status === 404) return null;
+  if (!r.ok) throw new Error(`ImageKit could not open the dashboard file (${r.status}).`);
+  return r.text();
+}

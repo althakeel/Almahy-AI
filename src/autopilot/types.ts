@@ -118,6 +118,8 @@ export interface Conversation {
 export type ConversationSummary = Omit<Conversation, 'messages' | 'seenIds' | 'pendingSlots'> & {
   lastText: string;
   lastFrom: MessageAuthor;
+  /** False when the last staff or AI message was not delivered to WhatsApp. */
+  lastDelivered?: boolean;
   /** Whether the assigned lawyer's last WhatsApp alert was delivered. */
   staffAlert?: 'sent' | 'missed';
 };

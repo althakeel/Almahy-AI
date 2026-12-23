@@ -535,9 +535,9 @@ export function InboxSection({
       )}
 
       {/* Fills the window like WhatsApp Web; only the chat list and the open chat scroll. */}
-      <div className="grid min-h-[560px] overflow-hidden rounded-xl bg-white shadow-sm ring-1 ring-slate-200 lg:h-[calc(100vh-150px)] lg:grid-cols-[minmax(320px,30%)_1fr]">
+      <div className="grid min-h-[560px] min-w-0 grid-cols-[minmax(0,1fr)] overflow-hidden rounded-xl bg-white shadow-sm ring-1 ring-slate-200 lg:h-[calc(100vh-150px)] lg:grid-cols-[minmax(280px,32%)_minmax(0,1fr)]">
         {/* List */}
-        <div className="flex min-h-0 flex-col border-b border-[#e9edef] lg:border-b-0 lg:border-r">
+        <div className="flex min-h-0 min-w-0 flex-col overflow-hidden border-b border-[#e9edef] lg:border-b-0 lg:border-r">
           <div className="flex items-center justify-between bg-[#f0f2f5] px-4 py-2.5">
             <span className="text-[15px] font-bold text-[#111b21]">Chats</span>
             <span className="text-[11px] font-medium text-[#667781]">{list.length} conversations</span>
@@ -552,12 +552,12 @@ export function InboxSection({
                 className="w-full rounded-lg bg-[#f0f2f5] py-[7px] pl-10 pr-3 text-sm text-[#111b21] outline-none placeholder:text-[#667781] focus:bg-white focus:ring-1 focus:ring-[#00a884]"
               />
             </div>
-            <label className="flex items-center gap-2 text-[12px] text-[#54656f]">
+            <label className="flex min-w-0 items-center gap-2 text-[12px] text-[#54656f]">
               Lawyer
               <select
                 value={lawyer}
                 onChange={(e) => setLawyer(e.target.value)}
-                className="min-w-0 flex-1 rounded-lg border border-[#e9edef] bg-white px-2 py-1.5 text-[12.5px] text-[#111b21]"
+                className="min-w-0 w-full max-w-full flex-1 rounded-lg border border-[#e9edef] bg-white px-2 py-1.5 text-[12.5px] text-[#111b21]"
               >
                 <option value="all">All lawyers ({list.filter((c) => !c.test).length} chats)</option>
                 {lawyers.map((name) => (
@@ -581,7 +581,7 @@ export function InboxSection({
               ))}
             </div>
           </div>
-          <div className="max-h-[560px] min-h-0 flex-1 overflow-y-auto lg:max-h-none">
+          <div className="max-h-[560px] min-h-0 min-w-0 flex-1 overflow-x-hidden overflow-y-auto lg:max-h-none">
             {!loaded && (
               <p className="flex items-center gap-2 p-5 text-sm text-slate-400">
                 <Loader2 size={14} className="animate-spin" /> Loading conversations
@@ -604,7 +604,7 @@ export function InboxSection({
                     setSelected(c.id);
                     setNotice('');
                   }}
-                  className={`flex w-full cursor-pointer items-center gap-3 pl-3 text-left transition ${
+                  className={`flex w-full min-w-0 max-w-full cursor-pointer items-center gap-3 overflow-hidden pl-3 text-left transition ${
                     selected === c.id ? 'bg-[#f0f2f5]' : 'hover:bg-[#f5f6f6]'
                   }`}
                 >
@@ -622,7 +622,11 @@ export function InboxSection({
                     <div className="mt-0.5 flex items-center gap-2">
                       <p dir="auto" className="flex min-w-0 flex-1 items-center gap-1 truncate text-[13.5px] text-[#667781]">
                         {c.lastFrom !== 'client' && c.lastFrom !== 'system' && (
-                          <CheckCheck size={15} className="shrink-0 text-[#53bdeb]" />
+                          c.lastDelivered === false ? (
+                            <TriangleAlert size={14} className="shrink-0 text-rose-600" />
+                          ) : (
+                            <CheckCheck size={15} className="shrink-0 text-[#53bdeb]" />
+                          )
                         )}
                         <span className="truncate">
                           {c.lastFrom === 'ai' ? 'AI: ' : c.lastFrom === 'staff' ? 'You: ' : ''}
@@ -658,7 +662,7 @@ export function InboxSection({
             </div>
           </div>
         ) : (
-          <div className="flex min-h-0 flex-col">
+          <div className="flex min-h-0 min-w-0 flex-col overflow-hidden">
             <div className="flex flex-wrap items-center justify-between gap-3 bg-[#f0f2f5] px-4 py-2.5">
               <div className="flex min-w-0 items-center gap-3">
                 <Avatar name={conv.clientName || `+${conv.clientPhone}`} size={40} />

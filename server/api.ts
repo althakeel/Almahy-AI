@@ -13,13 +13,13 @@ import {
 } from './providers';
 import { lineInfo, parseWebhook, verifySignature } from './whatsapp';
 import { greenReady, greenState, startGreenListener } from './greenapi';
-import { checkImageKit, imageKitReady } from './imagekit';
+import { checkImageKit, downloadStateFile, imageKitReady, uploadStateFile } from './imagekit';
 import { accessToken as googleToken, busyTimes } from './google';
 import { addSampleRows, readTrainingRows, setupSheet, sheetReady } from './sheets';
 import { checkZoom, createMeeting } from './zoom';
 import { RelevanceSync, agentUrl, listAgents, pushAgent, relevanceReady } from './relevance';
 import { RelevanceInbox } from './relevanceInbox';
-import { Storage } from './storage';
+import { Storage, type StateName, type StateRemote } from './storage';
 import { Autopilot, withDefaults } from './autopilot';
 import { syncStaffNumbers, type AiProvider, type TrainingData } from '../src/training/store';
 import type { ApiMessage } from '../src/training/ai';
@@ -29,11 +29,31 @@ type Next = (err?: unknown) => void;
 export type ApiHandler = (req: IncomingMessage, res: ServerResponse, next: Next) => void;
 
 const instances = new Map<string, Autopilot>();
+
+function remoteFor(getCfg: () => ServerConfig): StateRemote {
+  return {
+    async read(name: StateName) {
+      const cfg = getCfg();
+      if (!imageKitReady(cfg)) return null;
+      const raw = await downloadStateFile(cfg, `${name}.json`);
+      if (!raw) return null;
+      const parsed = JSON.parse(raw) as { updatedAt?: string; data?: unknown };
+      if (!parsed || typeof parsed.updatedAt !== 'string' || parsed.data === undefined) return null;
+      return { updatedAt: parsed.updatedAt, data: parsed.data };
+    },
+    async write(name: StateName, updatedAt: string, data: unknown) {
+      const cfg = getCfg();
+      if (!imageKitReady(cfg)) return;
+      await uploadStateFile(cfg, `${name}.json`, JSON.stringify({ updatedAt, data }));
+    },
+  };
+}
+
 function autopilotFor(getCfg: () => ServerConfig): Autopilot {
   const dir = getCfg().dataDir;
   let ap = instances.get(dir);
   if (!ap) {
-    ap = new Autopilot(getCfg, new Storage(dir));
+    ap = new Autopilot(getCfg, new Storage(dir, remoteFor(getCfg)));
     instances.set(dir, ap);
   }
   return ap;
@@ -69,7 +89,7 @@ function summary(c: Conversation): ConversationSummary {
     .reverse()
     .find((m) => m.from === 'system' && /notified on WhatsApp|could not be notified|Could not notify/.test(m.text));
   const staffAlert = !alert ? undefined : /notified on WhatsApp/.test(alert.text) ? 'sent' : 'missed';
-  return { ...rest, lastText, lastFrom: last?.from ?? 'client', staffAlert };
+  return { ...rest, lastText, lastFrom: last?.from ?? 'client', lastDelivered: last?.delivered, staffAlert };
 }
 
 function validTraining(d: unknown): d is TrainingData {
@@ -136,6 +156,7 @@ export function createApiHandler(getEnv: () => Env): ApiHandler {
       (msg) => autopilotFor(getConfig).handleIncoming(msg),
       (level, text) => void autopilotFor(getConfig).db.log({ level, text })
     );
+    void autopilotFor(getConfig).db.publishAll();
   }
 
   const handle = async (req: IncomingMessage, res: ServerResponse, next: Next) => {
