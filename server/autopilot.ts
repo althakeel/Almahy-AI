@@ -346,7 +346,7 @@ export class Autopilot {
     if (msg.file && !test) {
       try {
         const bytes = await downloadIncoming(cfg, msg);
-        media = await saveChatFile(cfg.dataDir, bytes, msg.file.mime, msg.file.name);
+        media = await saveChatFile(cfg.dataDir, bytes, msg.file.mime, msg.file.name, cfg);
       } catch (e) {
         fileNote = `File not saved: ${(e as Error).message}`;
       }
@@ -1120,7 +1120,7 @@ export class Autopilot {
       const conv = await this.db.getConversation(convId);
       if (!conv) throw new Error('Conversation not found.');
       if (conv.source === 'relevance') throw new Error('This chat is answered in Relevance. Send the file from WhatsApp.');
-      const media = await saveChatFile(cfg.dataDir, bytes, mime, name);
+      const media = await saveChatFile(cfg.dataDir, bytes, mime, name, cfg);
       const noteText = caption.trim().slice(0, 1000);
 
       let delivered = true;
@@ -1159,7 +1159,15 @@ export class Autopilot {
   }
 
   async chatFile(id: string) {
-    return readChatFile(this.getCfg().dataDir, id);
+    const cfg = this.getCfg();
+    const local = await readChatFile(cfg.dataDir, id, cfg);
+    if (local) return local;
+    const conversations = await this.db.listConversations();
+    for (const conv of conversations) {
+      const media = conv.messages.find((m) => m.media?.id === id)?.media;
+      if (media) return readChatFile(cfg.dataDir, id, cfg, media);
+    }
+    return null;
   }
 
   async staffReply(convId: string, text: string, learn: boolean) {

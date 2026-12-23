@@ -34,6 +34,10 @@ export const CONNECTION_KEYS = {
   ZOOM_USER_ID: { secret: false },
   RECALL_API_KEY: { secret: true },
   RECALL_REGION: { secret: false },
+  IMAGEKIT_PUBLIC_KEY: { secret: false },
+  IMAGEKIT_PRIVATE_KEY: { secret: true },
+  IMAGEKIT_URL_ENDPOINT: { secret: false },
+  IMAGEKIT_ID: { secret: false },
   PUBLIC_URL: { secret: false },
 } as const;
 

@@ -112,5 +112,6 @@ export const connectionsApi = {
   testGreenApi: () => call<{ ok: boolean; detail: string }>('/api/connections/greenapi/test', post({})),
   zoomTestMeeting: () => call<{ joinUrl: string; id: string }>('/api/connections/zoom/test-meeting', post({})),
   testRecall: () => call<{ ok: boolean; detail: string }>('/api/connections/recall/test', post({})),
+  testImageKit: () => call<{ ok: boolean; detail: string }>('/api/connections/imagekit/test', post({})),
   tryReceptionist: () => call<{ joinUrl: string; botId: string }>('/api/connections/recall/try', post({})),
 };

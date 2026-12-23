@@ -41,6 +41,12 @@ export interface ServerConfig {
     apiKey: string;
     region: string;
   };
+  imagekit: {
+    publicKey: string;
+    privateKey: string;
+    urlEndpoint: string;
+    id: string;
+  };
   publicUrl: string;
   dataDir: string;
 }
@@ -101,6 +107,12 @@ export function readConfig(env: Env): ServerConfig {
       apiKey: pick(env, 'RECALL_API_KEY'),
       // Pay-as-you-go accounts live in us-west-2; the others are us-east-1, eu-central-1 and ap-northeast-1.
       region: (pick(env, 'RECALL_REGION') || 'us-west-2').replace(/[^a-z0-9-]/gi, ''),
+    },
+    imagekit: {
+      publicKey: pick(env, 'IMAGEKIT_PUBLIC_KEY'),
+      privateKey: pick(env, 'IMAGEKIT_PRIVATE_KEY'),
+      urlEndpoint: pick(env, 'IMAGEKIT_URL_ENDPOINT').replace(/\/+$/, ''),
+      id: pick(env, 'IMAGEKIT_ID'),
     },
     publicUrl: pick(env, 'PUBLIC_URL').replace(/\/+$/, ''),
     dataDir: resolve(pick(env, 'DATA_DIR') || './data'),

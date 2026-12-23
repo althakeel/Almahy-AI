@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { ExternalLink, Eye, EyeOff, Loader2, MessageCircle, Mic, Sparkles, Trash2, Video } from 'lucide-react';
+import { ExternalLink, Eye, EyeOff, FolderOpen, Loader2, MessageCircle, Mic, Sparkles, Trash2, Video } from 'lucide-react';
 import type { LucideIcon } from 'lucide-react';
 import { connectionsApi } from '../autopilot/client';
 import type { AutopilotStatus, ConnectionField } from '../autopilot/types';
@@ -670,6 +670,131 @@ function NextRow({ icon: Icon, name, desc, ok }: { icon: LucideIcon; name: strin
   );
 }
 
+const IMAGEKIT_FIELDS: FieldDef[] = [
+  { key: 'IMAGEKIT_ID', label: 'ImageKit ID', placeholder: 'e.g. your_imagekit_id' },
+  { key: 'IMAGEKIT_URL_ENDPOINT', label: 'URL endpoint', placeholder: 'https://ik.imagekit.io/your_imagekit_id' },
+  { key: 'IMAGEKIT_PUBLIC_KEY', label: 'Public key', placeholder: 'public_...' },
+  { key: 'IMAGEKIT_PRIVATE_KEY', label: 'Private key', placeholder: 'Paste the private key', secret: true },
+];
+
+function ImageKitCard({ fields, onFields }: { fields: ConnectionField[]; onFields: (f: ConnectionField[]) => void }) {
+  const byKey = useMemo(() => new Map(fields.map((f) => [f.key, f])), [fields]);
+  const [values, setValues] = useState<Record<string, string>>(() =>
+    Object.fromEntries(IMAGEKIT_FIELDS.map((d) => [d.key, d.secret ? '' : byKey.get(d.key)?.preview ?? '']))
+  );
+  const [busy, setBusy] = useState<'' | 'save' | 'remove'>('');
+  const [result, setResult] = useState<{ ok: boolean; detail: string } | null>(null);
+  const [error, setError] = useState('');
+
+  const keySet = Boolean(byKey.get('IMAGEKIT_PRIVATE_KEY')?.set && byKey.get('IMAGEKIT_URL_ENDPOINT')?.set);
+  const complete = keySet || Boolean(values.IMAGEKIT_PRIVATE_KEY.trim() && values.IMAGEKIT_URL_ENDPOINT.trim());
+  const state = result ? (result.ok ? 'connected' : 'failed') : keySet ? 'untested' : 'empty';
+
+  const saveAndTest = async () => {
+    setBusy('save');
+    setError('');
+    try {
+      const diff: Record<string, string> = {};
+      for (const d of IMAGEKIT_FIELDS) {
+        const next = values[d.key].trim();
+        if (d.secret) {
+          if (next) diff[d.key] = next;
+        } else if (next !== (byKey.get(d.key)?.preview ?? '')) {
+          diff[d.key] = next;
+        }
+      }
+      if (Object.keys(diff).length) {
+        onFields(await connectionsApi.save(diff));
+        setValues((v) => ({ ...v, IMAGEKIT_PRIVATE_KEY: '' }));
+      }
+      setResult(await connectionsApi.testImageKit());
+    } catch (e) {
+      setError((e as Error).message);
+    } finally {
+      setBusy('');
+    }
+  };
+
+  const remove = async () => {
+    if (!window.confirm('Remove ImageKit? New chat files will stay only on this server.')) return;
+    setBusy('remove');
+    try {
+      onFields(await connectionsApi.save(Object.fromEntries(IMAGEKIT_FIELDS.map((d) => [d.key, null]))));
+      setValues(Object.fromEntries(IMAGEKIT_FIELDS.map((d) => [d.key, ''])));
+      setResult(null);
+    } catch (e) {
+      setError((e as Error).message);
+    } finally {
+      setBusy('');
+    }
+  };
+
+  useEffect(() => {
+    if (keySet) connectionsApi.testImageKit().then(setResult).catch(() => undefined);
+    // Test once when the page opens with saved keys.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  return (
+    <section className="soft-card overflow-hidden">
+      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-200 px-6 py-4">
+        <div className="flex items-center gap-3">
+          <span className="grid h-10 w-10 place-items-center rounded-lg bg-sky-700 text-white">
+            <FolderOpen size={20} />
+          </span>
+          <div>
+            <h2 className="font-bold text-slate-900">Chat files (ImageKit)</h2>
+            <p className="text-xs text-slate-500">
+              WhatsApp photos, videos and PDFs are saved here as private files, so the dashboard can open them later.
+            </p>
+          </div>
+        </div>
+        <StatusPill state={state} />
+      </div>
+
+      <div className="space-y-3.5 p-6">
+        {IMAGEKIT_FIELDS.map((d) => (
+          <FieldInput
+            key={d.key}
+            def={d}
+            field={byKey.get(d.key)}
+            value={values[d.key]}
+            onChange={(v) => setValues((x) => ({ ...x, [d.key]: v }))}
+          />
+        ))}
+        <div className="flex flex-wrap items-center gap-2 pt-1">
+          <button
+            onClick={saveAndTest}
+            disabled={!!busy || !complete}
+            className="btn-primary inline-flex items-center gap-2 rounded-lg px-4 py-2 text-sm font-semibold"
+          >
+            {busy === 'save' && <Loader2 size={14} className="animate-spin" />} Save and test
+          </button>
+          {keySet && (
+            <button
+              onClick={remove}
+              disabled={!!busy}
+              className="inline-flex cursor-pointer items-center gap-2 rounded-lg border border-slate-200 bg-white px-4 py-2 text-sm font-semibold text-slate-700 hover:bg-slate-50"
+            >
+              {busy === 'remove' ? <Loader2 size={14} className="animate-spin" /> : <Trash2 size={14} />} Remove
+            </button>
+          )}
+        </div>
+        {result && (
+          <p
+            className={`rounded-lg px-3 py-2.5 text-sm ring-1 ${
+              result.ok ? 'bg-emerald-50 text-emerald-800 ring-emerald-200' : 'bg-rose-50 text-rose-700 ring-rose-200'
+            }`}
+          >
+            {result.detail}
+          </p>
+        )}
+        {error && <p className="text-sm font-medium text-rose-600">{error}</p>}
+      </div>
+    </section>
+  );
+}
+
 export function ConnectionsSection({
   status,
   store,
@@ -708,6 +833,7 @@ export function ConnectionsSection({
       {fields && <RelevanceCard fields={fields} onFields={setFields} store={store} />}
       {fields && <ZoomCard fields={fields} onFields={setFields} />}
       {fields && <RecallCard fields={fields} onFields={setFields} />}
+      {fields && <ImageKitCard fields={fields} onFields={setFields} />}
       {fields && <GoogleCard fields={fields} onFields={setFields} store={store} />}
 
       <section className="soft-card overflow-hidden">

@@ -13,6 +13,7 @@ import {
 } from './providers';
 import { lineInfo, parseWebhook, verifySignature } from './whatsapp';
 import { greenReady, greenState, startGreenListener } from './greenapi';
+import { checkImageKit, imageKitReady } from './imagekit';
 import { accessToken as googleToken, busyTimes } from './google';
 import { addSampleRows, readTrainingRows, setupSheet, sheetReady } from './sheets';
 import { checkZoom, createMeeting } from './zoom';
@@ -480,6 +481,17 @@ export function createApiHandler(getEnv: () => Env): ApiHandler {
         return sendJson(res, 200, { joinUrl: m.joinUrl, botId });
       }
 
+      if (path === '/api/connections/imagekit/test' && method === 'POST') {
+        if (!imageKitReady(cfg)) {
+          return sendJson(res, 200, { ok: false, detail: 'Enter the ImageKit private key and URL endpoint first.' });
+        }
+        try {
+          return sendJson(res, 200, { ok: true, detail: await checkImageKit(cfg) });
+        } catch (e) {
+          return sendJson(res, 200, { ok: false, detail: (e as Error).message });
+        }
+      }
+
       if (path === '/api/connections/greenapi/test' && method === 'POST') {
         if (!greenReady(cfg)) {
           return sendJson(res, 200, { ok: false, detail: 'Enter the Instance ID and API token first.' });
@@ -549,6 +561,7 @@ export function createApiHandler(getEnv: () => Env): ApiHandler {
           sheet: sheetReady(cfg),
           zoom: zoomReady(cfg),
           recall: recallReady(cfg),
+          imagekit: imageKitReady(cfg),
           publicUrl: cfg.publicUrl,
           webhookUrl: `${origin}/webhook/whatsapp`,
           counts: {

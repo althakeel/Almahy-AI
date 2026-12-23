@@ -11,6 +11,9 @@ export interface ConvMedia {
   name: string;
   mime: string;
   size: number;
+  /** ImageKit file, used when the local copy is no longer on the server. */
+  imagekitFileId?: string;
+  imagekitPath?: string;
 }
 
 export interface ConvMessage {
@@ -179,6 +182,8 @@ export interface AutopilotStatus {
   zoom: boolean;
   /** Recall.ai key saved: the AI receptionist can join Zoom calls. */
   recall: boolean;
+  /** ImageKit keys saved: WhatsApp photos, videos and PDFs are stored there. */
+  imagekit: boolean;
   publicUrl: string;
   webhookUrl: string;
   counts: { conversations: number; needsStaff: number; aiHandled: number; booked: number; today: number };

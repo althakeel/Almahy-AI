@@ -1,6 +1,8 @@
 import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import type { ConvMedia } from '../src/autopilot/types';
+import type { ServerConfig } from './config';
+import { downloadImageKit, imageKitReady, uploadImageKit } from './imagekit';
 
 /** WhatsApp accepts these from the office chat. Larger files are refused before they are sent. */
 export const MAX_CHAT_FILE = 20 * 1024 * 1024;
@@ -37,7 +39,8 @@ export async function saveChatFile(
   dir: string,
   bytes: Buffer,
   mime: string,
-  name: string
+  name: string,
+  cfg?: ServerConfig
 ): Promise<ConvMedia> {
   if (!bytes.length) throw new Error('That file is empty.');
   if (bytes.length > MAX_CHAT_FILE) throw new Error('That file is larger than 20 MB.');
@@ -54,17 +57,34 @@ export async function saveChatFile(
     size: bytes.length,
   };
   await writeFile(join(folder, `${id}.bin`), bytes);
+  if (cfg && imageKitReady(cfg)) {
+    const uploaded = await uploadImageKit(cfg, bytes, media.mime, media.name);
+    media.imagekitFileId = uploaded.fileId;
+    media.imagekitPath = uploaded.filePath;
+  }
   await writeFile(join(folder, `${id}.json`), JSON.stringify(media));
   return media;
 }
 
-export async function readChatFile(dir: string, id: string): Promise<{ media: ConvMedia; bytes: Buffer } | null> {
+export async function readChatFile(
+  dir: string,
+  id: string,
+  cfg?: ServerConfig,
+  remote?: ConvMedia
+): Promise<{ media: ConvMedia; bytes: Buffer } | null> {
   if (!idOk(id)) return null;
   try {
     const media = JSON.parse(await readFile(join(dir, 'chat-files', `${id}.json`), 'utf8')) as ConvMedia;
     const bytes = await readFile(join(dir, 'chat-files', `${id}.bin`));
     return { media, bytes };
   } catch {
-    return null;
+    const media = remote?.id === id ? remote : null;
+    if (!media?.imagekitPath || !cfg || !imageKitReady(cfg)) return null;
+    try {
+      const bytes = await downloadImageKit(cfg, media.imagekitPath);
+      return { media, bytes };
+    } catch {
+      return null;
+    }
   }
 }
