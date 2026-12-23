@@ -7,7 +7,7 @@
     "dev": "vite",
     "build": "tsc -b && vite build && npm run build:server && npm run build:vercel",
     "build:server": "esbuild server/index.ts --bundle --platform=node --format=esm --target=node20 --outfile=dist-server/server.mjs --log-level=warning",
-    "build:vercel": "esbuild server/vercel-handler.ts --bundle --platform=node --format=esm --target=node20 --outfile=api/index.js --packages=external --log-level=warning",
+    "build:vercel": "esbuild server/vercel-handler.ts --bundle --platform=node --format=esm --target=node20 --outfile=api/index.js --log-level=warning",
     "start": "node dist-server/server.mjs",
     "preview": "vite preview"
   },
