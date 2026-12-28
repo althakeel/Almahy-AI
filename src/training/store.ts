@@ -260,48 +260,13 @@ const SAMPLE_QAS: QA[] = [
   },
 ];
 
-export const DEFAULT_WHATSAPP_ROUTES: WhatsAppRoute[] = [
-  {
-    id: 'wa-route-1',
-    label: 'Litigation & Court Cases Line',
-    whatsappNumber: '+971 50 555 0199',
-    caseTypes: 'court, hearing, litigation, lawsuit, landlord, dispute, جلسة, محكمة, دعوى, قضية',
-    staffName: 'Adv. Tariq Al-Mansoori',
-    staffRole: 'Senior Litigation Counsel',
-    staffContact: 'tariq@almahy.ae · +971 50 555 0199',
-    enabled: true,
-  },
-  {
-    id: 'wa-route-2',
-    label: 'Corporate, Contracts & POA Line',
-    whatsappNumber: '+971 50 555 0210',
-    caseTypes: 'contract, corporate, company, trademark, poa, power of attorney, عقد, شركة, وكالة, علامة تجارية',
-    staffName: 'Adv. Layla Hassan',
-    staffRole: 'Corporate & Commercial Counsel',
-    staffContact: 'layla@almahy.ae · +971 50 555 0210',
-    enabled: true,
-  },
-  {
-    id: 'wa-route-3',
-    label: 'Finance, Invoices & Retainers Line',
-    whatsappNumber: '+971 52 555 0300',
-    caseTypes: 'invoice, payment, fee, retainer, receipt, refund, bank, فاتورة, دفع, رسوم, أتعاب, سداد',
-    staffName: 'Nadia K.',
-    staffRole: 'Finance & Billing Manager',
-    staffContact: 'finance@almahy.ae · +971 52 555 0300',
-    enabled: true,
-  },
-  {
-    id: 'wa-route-4',
-    label: 'Main Reception & New Consultations',
-    whatsappNumber: '+971 4 555 0100',
-    caseTypes: 'consultation, appointment, meeting, documents, hours, location, استشارة, موعد, اجتماع, مستندات',
-    staffName: 'Sara Al-Suwaidi',
-    staffRole: 'Client Intake & Scheduling Coordinator',
-    staffContact: 'reception@almahy.ae · +971 4 555 0100',
-    enabled: true,
-  },
-];
+export const DEFAULT_WHATSAPP_ROUTES: WhatsAppRoute[] = [];
+
+/** Made-up staff that earlier versions shipped with. */
+const SAMPLE_STAFF = new Set(['Adv. Tariq Al-Mansoori', 'Adv. Layla Hassan', 'Nadia K.', 'Sara Al-Suwaidi']);
+
+/** Shown on chats when no staff member has been added. */
+export const TEAM_NAME = 'Our team';
 
 export const DEFAULT_DATA: TrainingData = {
   qas: SAMPLE_QAS,
@@ -383,7 +348,9 @@ export function syncStaffPhone(route: WhatsAppRoute, phone = route.staffPhone ??
 }
 
 export function syncStaffNumbers(routes: WhatsAppRoute[]): WhatsAppRoute[] {
-  return routes.map((route) => (route.staffPhone?.trim() ? syncStaffPhone(route, route.staffPhone) : route));
+  return routes
+    .filter((route) => !(/^wa-route-\d$/.test(route.id) && SAMPLE_STAFF.has(route.staffName)))
+    .map((route) => (route.staffPhone?.trim() ? syncStaffPhone(route, route.staffPhone) : route));
 }
 
 function load(): TrainingData {
@@ -392,7 +359,7 @@ function load(): TrainingData {
     if (!raw) return DEFAULT_DATA;
     const parsed = JSON.parse(raw) as Partial<TrainingData>;
     const routes =
-      Array.isArray(parsed.whatsappRoutes) && parsed.whatsappRoutes.length > 0
+      Array.isArray(parsed.whatsappRoutes)
         ? parsed.whatsappRoutes
         : DEFAULT_WHATSAPP_ROUTES;
     return {

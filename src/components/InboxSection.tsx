@@ -439,21 +439,21 @@ export function InboxSection({
   const lawyers = useMemo(() => {
     const names = new Set<string>();
     for (const r of store.data.whatsappRoutes ?? []) if (r.enabled && r.staffName) names.add(r.staffName);
-    for (const c of list) if (c.staffName) names.add(c.staffName);
     return [...names].sort((a, b) => a.localeCompare(b));
-  }, [store.data.whatsappRoutes, list]);
+  }, [store.data.whatsappRoutes]);
 
   const shown = useMemo(() => {
     const term = q.trim().toLowerCase();
+    const byLawyer = lawyers.includes(lawyer) ? lawyer : '';
     return list.filter((c) => {
       if (filter === 'test' ? !c.test : filter !== 'all' && c.status !== filter) return false;
-      if (lawyer !== 'all' && c.staffName !== lawyer) return false;
+      if (byLawyer && c.staffName !== byLawyer) return false;
       if (!term) return true;
       return [c.clientName, c.clientPhone, c.lastText, c.staffName, c.lineLabel].some((x) =>
         x?.toLowerCase().includes(term)
       );
     });
-  }, [list, filter, lawyer, q]);
+  }, [list, filter, lawyer, lawyers, q]);
 
   const counts = useMemo(
     () => ({
@@ -546,10 +546,11 @@ export function InboxSection({
                 className="w-full rounded-lg bg-[#f0f2f5] py-[7px] pl-10 pr-3 text-sm text-[#111b21] outline-none placeholder:text-[#667781] focus:bg-white focus:ring-1 focus:ring-[#00a884]"
               />
             </div>
+            {lawyers.length > 0 && (
             <label className="flex min-w-0 items-center gap-2 text-[12px] text-[#54656f]">
               Lawyer
               <select
-                value={lawyer}
+                value={lawyers.includes(lawyer) ? lawyer : 'all'}
                 onChange={(e) => setLawyer(e.target.value)}
                 className="min-w-0 w-full max-w-full flex-1 rounded-lg border border-[#e9edef] bg-white px-2 py-1.5 text-[12.5px] text-[#111b21]"
               >
@@ -561,6 +562,7 @@ export function InboxSection({
                 ))}
               </select>
             </label>
+            )}
             <div className="flex flex-wrap gap-1.5">
               {FILTERS.map((f) => (
                 <button
@@ -635,9 +637,13 @@ export function InboxSection({
                     </div>
                     <div className="mt-1 flex items-center gap-2">
                       <StatusBadge status={c.status} />
-                      <span className="truncate text-[10.5px] text-[#667781]">{c.staffName}</span>
-                      {c.staffAlert === 'sent' && <span className="shrink-0 text-[10.5px] font-medium text-[#008069]">Alert sent</span>}
-                      {c.staffAlert === 'missed' && <span className="shrink-0 text-[10.5px] font-medium text-amber-700">Alert not sent</span>}
+                      {lawyers.includes(c.staffName) && (
+                        <>
+                          <span className="truncate text-[10.5px] text-[#667781]">{c.staffName}</span>
+                          {c.staffAlert === 'sent' && <span className="shrink-0 text-[10.5px] font-medium text-[#008069]">Alert sent</span>}
+                          {c.staffAlert === 'missed' && <span className="shrink-0 text-[10.5px] font-medium text-amber-700">Alert not sent</span>}
+                        </>
+                      )}
                     </div>
                   </div>
                 </button>
@@ -665,11 +671,13 @@ export function InboxSection({
                     {conv.clientName || 'Client'}{' '}
                     {conv.clientPhone && <span className="text-[13px] text-[#667781]">+{conv.clientPhone}</span>}
                   </p>
-                  <p className="truncate text-[12.5px] text-[#667781]">
-                    {conv.lineLabel} · {conv.staffName}
-                    {conv.staffRole ? ` (${conv.staffRole})` : ''}
-                    {conv.staffPhone?.trim() ? ` · WhatsApp +${conv.staffPhone.replace(/\D/g, '')}` : ''}
-                  </p>
+                  {lawyers.includes(conv.staffName) && (
+                    <p className="truncate text-[12.5px] text-[#667781]">
+                      {conv.lineLabel} · {conv.staffName}
+                      {conv.staffRole ? ` (${conv.staffRole})` : ''}
+                      {conv.staffPhone?.trim() ? ` · WhatsApp +${conv.staffPhone.replace(/\D/g, '')}` : ''}
+                    </p>
+                  )}
                 </div>
               </div>
               <div className="flex items-center gap-2">

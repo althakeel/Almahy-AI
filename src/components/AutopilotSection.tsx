@@ -377,7 +377,7 @@ export function AutopilotSection({ store, sync }: { store: TrainingStore; sync: 
             {simConv && (
               <div className="mb-3 overflow-hidden rounded-lg ring-1 ring-slate-200">
                 <div className="flex items-center justify-between border-b border-slate-200 bg-white px-3 py-2 text-xs text-slate-500">
-                  <span>{simConv.lineLabel} · {simConv.staffName}</span>
+                  <span>{lines.some((r) => r.staffName === simConv.staffName) ? `${simConv.lineLabel} · ${simConv.staffName}` : 'Test chat'}</span>
                   <StatusBadge status={simConv.status} />
                 </div>
                 <Thread messages={simConv.messages} className="max-h-[360px]" />

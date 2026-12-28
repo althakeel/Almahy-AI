@@ -26,6 +26,7 @@ import type { CaseInfo } from './sheets';
 import {
   DEFAULT_DATA,
   DEFAULT_SETTINGS,
+  TEAM_NAME,
   askAssistant,
   bestStaffRoute,
   clientConcepts,
@@ -146,7 +147,7 @@ export function withDefaults(data: TrainingData | null | undefined): TrainingDat
     ...data,
     glossary: data.glossary ?? [],
     examples: data.examples ?? [],
-    whatsappRoutes: syncStaffNumbers(data.whatsappRoutes?.length ? data.whatsappRoutes : DEFAULT_DATA.whatsappRoutes),
+    whatsappRoutes: syncStaffNumbers(data.whatsappRoutes ?? []),
     settings: { ...DEFAULT_SETTINGS, ...(data.settings ?? {}) },
   };
 }
@@ -206,10 +207,24 @@ export class Autopilot {
 
   /** Existing chats keep the staff WhatsApp number copied when the chat started. Update them when that number changes. */
   async refreshStaffPhones(data: TrainingData) {
-    const routes = data.whatsappRoutes ?? [];
+    const routes = syncStaffNumbers(data.whatsappRoutes ?? []);
+    const enabled = routes.filter((r) => r.enabled);
     for (const conv of await this.db.listConversations()) {
+      if (conv.source === 'relevance') continue;
       const route = routes.find((r) => r.staffName === conv.staffName) ?? routes.find((r) => r.label === conv.lineLabel);
-      if (!route) continue;
+      if (!route) {
+        // Their staff member was removed, or staff were added since the chat started.
+        const next = enabled.length ? this.routeFor({ ...data, whatsappRoutes: routes }, conv.lineId, caseDetailsOf(conv)) : undefined;
+        const name = next?.staffName ?? TEAM_NAME;
+        if (conv.staffName === name) continue;
+        conv.lineLabel = next?.label ?? 'WhatsApp';
+        conv.staffName = name;
+        conv.staffRole = next?.staffRole ?? '';
+        conv.staffPhone = next?.staffPhone;
+        conv.calendarId = next?.calendarId;
+        await this.db.putConversation(conv);
+        continue;
+      }
       const phone = route.staffPhone?.trim() || '';
       if ((conv.staffPhone || '') === phone) continue;
       conv.staffPhone = phone || undefined;
@@ -253,7 +268,7 @@ export class Autopilot {
       clientName: msg.name ?? '',
       lineId: msg.lineId,
       lineLabel: route?.label ?? (msg.lineDisplay || 'WhatsApp'),
-      staffName: route?.staffName ?? 'Reception',
+      staffName: route?.staffName ?? TEAM_NAME,
       staffRole: route?.staffRole ?? '',
       staffPhone: route?.staffPhone,
       calendarId: route?.calendarId,
@@ -314,7 +329,7 @@ export class Autopilot {
   private async tellStaff(conv: Conversation, data: TrainingData, summary: string) {
     const cfg = this.getCfg();
     const who = !conv.clientPhone ? conv.clientName : conv.clientName ? `${conv.clientName} (+${conv.clientPhone})` : `+${conv.clientPhone}`;
-    if (!data.settings.notifyStaff) return;
+    if (!data.settings.notifyStaff || !data.whatsappRoutes.some((r) => r.enabled)) return;
     const lineId = conv.lineId === MEETING_LINE ? GREEN_LINE : conv.lineId;
     if (conv.test) {
       this.push(conv, { from: 'system', text: `Test chat: ${conv.staffName} would be notified. ${summary}` });
@@ -800,7 +815,7 @@ export class Autopilot {
   /** Asks the lawyer on WhatsApp to accept the call before the Zoom link is created; see resolveApproval. */
   private async requestCall(conv: Conversation, data: TrainingData, slot: Slot, opts: { instant: boolean; afterHours: boolean }) {
     const s = data.settings;
-    if (!s.lawyerApproval) {
+    if (!s.lawyerApproval || !data.whatsappRoutes.some((r) => r.enabled)) {
       await this.book(conv, data, slot, opts);
       return;
     }

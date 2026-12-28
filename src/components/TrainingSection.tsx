@@ -954,6 +954,11 @@ const WhatsAppRoutingCard: React.FC<{ store: TrainingStore }> = ({ store }) => {
       />
 
       <div className="mt-4 space-y-3">
+        {routes.length === 0 && (
+          <p className="rounded-2xl border border-dashed border-slate-200 px-4 py-4 text-sm text-slate-500">
+            No staff added yet. Chats are handled by your team.
+          </p>
+        )}
         {routes.map((r, index) => {
           const open = openId === r.id;
           const cases = r.caseTypes.split(/[,،|]+/).map((s) => s.trim()).filter(Boolean);

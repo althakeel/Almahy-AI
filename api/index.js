@@ -5087,48 +5087,9 @@ var SAMPLE_QAS = [
     sample: true
   }
 ];
-var DEFAULT_WHATSAPP_ROUTES = [
-  {
-    id: "wa-route-1",
-    label: "Litigation & Court Cases Line",
-    whatsappNumber: "+971 50 555 0199",
-    caseTypes: "court, hearing, litigation, lawsuit, landlord, dispute, \u062C\u0644\u0633\u0629, \u0645\u062D\u0643\u0645\u0629, \u062F\u0639\u0648\u0649, \u0642\u0636\u064A\u0629",
-    staffName: "Adv. Tariq Al-Mansoori",
-    staffRole: "Senior Litigation Counsel",
-    staffContact: "tariq@almahy.ae \xB7 +971 50 555 0199",
-    enabled: true
-  },
-  {
-    id: "wa-route-2",
-    label: "Corporate, Contracts & POA Line",
-    whatsappNumber: "+971 50 555 0210",
-    caseTypes: "contract, corporate, company, trademark, poa, power of attorney, \u0639\u0642\u062F, \u0634\u0631\u0643\u0629, \u0648\u0643\u0627\u0644\u0629, \u0639\u0644\u0627\u0645\u0629 \u062A\u062C\u0627\u0631\u064A\u0629",
-    staffName: "Adv. Layla Hassan",
-    staffRole: "Corporate & Commercial Counsel",
-    staffContact: "layla@almahy.ae \xB7 +971 50 555 0210",
-    enabled: true
-  },
-  {
-    id: "wa-route-3",
-    label: "Finance, Invoices & Retainers Line",
-    whatsappNumber: "+971 52 555 0300",
-    caseTypes: "invoice, payment, fee, retainer, receipt, refund, bank, \u0641\u0627\u062A\u0648\u0631\u0629, \u062F\u0641\u0639, \u0631\u0633\u0648\u0645, \u0623\u062A\u0639\u0627\u0628, \u0633\u062F\u0627\u062F",
-    staffName: "Nadia K.",
-    staffRole: "Finance & Billing Manager",
-    staffContact: "finance@almahy.ae \xB7 +971 52 555 0300",
-    enabled: true
-  },
-  {
-    id: "wa-route-4",
-    label: "Main Reception & New Consultations",
-    whatsappNumber: "+971 4 555 0100",
-    caseTypes: "consultation, appointment, meeting, documents, hours, location, \u0627\u0633\u062A\u0634\u0627\u0631\u0629, \u0645\u0648\u0639\u062F, \u0627\u062C\u062A\u0645\u0627\u0639, \u0645\u0633\u062A\u0646\u062F\u0627\u062A",
-    staffName: "Sara Al-Suwaidi",
-    staffRole: "Client Intake & Scheduling Coordinator",
-    staffContact: "reception@almahy.ae \xB7 +971 4 555 0100",
-    enabled: true
-  }
-];
+var DEFAULT_WHATSAPP_ROUTES = [];
+var SAMPLE_STAFF = /* @__PURE__ */ new Set(["Adv. Tariq Al-Mansoori", "Adv. Layla Hassan", "Nadia K.", "Sara Al-Suwaidi"]);
+var TEAM_NAME = "Our team";
 var DEFAULT_DATA = {
   qas: SAMPLE_QAS,
   docs: [],
@@ -5186,7 +5147,7 @@ function syncStaffPhone(route, phone = route.staffPhone ?? "") {
   };
 }
 function syncStaffNumbers(routes) {
-  return routes.map((route) => route.staffPhone?.trim() ? syncStaffPhone(route, route.staffPhone) : route);
+  return routes.filter((route) => !(/^wa-route-\d$/.test(route.id) && SAMPLE_STAFF.has(route.staffName))).map((route) => route.staffPhone?.trim() ? syncStaffPhone(route, route.staffPhone) : route);
 }
 var normalize = normalizeText;
 function lexiconFor(data) {
@@ -6385,7 +6346,7 @@ function withDefaults(data) {
     ...data,
     glossary: data.glossary ?? [],
     examples: data.examples ?? [],
-    whatsappRoutes: syncStaffNumbers(data.whatsappRoutes?.length ? data.whatsappRoutes : DEFAULT_DATA.whatsappRoutes),
+    whatsappRoutes: syncStaffNumbers(data.whatsappRoutes ?? []),
     settings: { ...DEFAULT_SETTINGS, ...data.settings ?? {} }
   };
 }
@@ -6442,10 +6403,23 @@ var Autopilot = class {
   }
   /** Existing chats keep the staff WhatsApp number copied when the chat started. Update them when that number changes. */
   async refreshStaffPhones(data) {
-    const routes = data.whatsappRoutes ?? [];
+    const routes = syncStaffNumbers(data.whatsappRoutes ?? []);
+    const enabled = routes.filter((r) => r.enabled);
     for (const conv of await this.db.listConversations()) {
+      if (conv.source === "relevance") continue;
       const route = routes.find((r) => r.staffName === conv.staffName) ?? routes.find((r) => r.label === conv.lineLabel);
-      if (!route) continue;
+      if (!route) {
+        const next = enabled.length ? this.routeFor({ ...data, whatsappRoutes: routes }, conv.lineId, caseDetailsOf(conv)) : void 0;
+        const name = next?.staffName ?? TEAM_NAME;
+        if (conv.staffName === name) continue;
+        conv.lineLabel = next?.label ?? "WhatsApp";
+        conv.staffName = name;
+        conv.staffRole = next?.staffRole ?? "";
+        conv.staffPhone = next?.staffPhone;
+        conv.calendarId = next?.calendarId;
+        await this.db.putConversation(conv);
+        continue;
+      }
       const phone = route.staffPhone?.trim() || "";
       if ((conv.staffPhone || "") === phone) continue;
       conv.staffPhone = phone || void 0;
@@ -6485,7 +6459,7 @@ var Autopilot = class {
       clientName: msg.name ?? "",
       lineId: msg.lineId,
       lineLabel: route?.label ?? (msg.lineDisplay || "WhatsApp"),
-      staffName: route?.staffName ?? "Reception",
+      staffName: route?.staffName ?? TEAM_NAME,
       staffRole: route?.staffRole ?? "",
       staffPhone: route?.staffPhone,
       calendarId: route?.calendarId,
@@ -6542,7 +6516,7 @@ var Autopilot = class {
   async tellStaff(conv, data, summary2) {
     const cfg = this.getCfg();
     const who = !conv.clientPhone ? conv.clientName : conv.clientName ? `${conv.clientName} (+${conv.clientPhone})` : `+${conv.clientPhone}`;
-    if (!data.settings.notifyStaff) return;
+    if (!data.settings.notifyStaff || !data.whatsappRoutes.some((r) => r.enabled)) return;
     const lineId = conv.lineId === MEETING_LINE ? GREEN_LINE : conv.lineId;
     if (conv.test) {
       this.push(conv, { from: "system", text: `Test chat: ${conv.staffName} would be notified. ${summary2}` });
@@ -6948,7 +6922,7 @@ ${conv.zoomJoinUrl}`,
   /** Asks the lawyer on WhatsApp to accept the call before the Zoom link is created; see resolveApproval. */
   async requestCall(conv, data, slot, opts) {
     const s = data.settings;
-    if (!s.lawyerApproval) {
+    if (!s.lawyerApproval || !data.whatsappRoutes.some((r) => r.enabled)) {
       await this.book(conv, data, slot, opts);
       return;
     }

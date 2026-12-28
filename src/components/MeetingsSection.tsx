@@ -170,7 +170,8 @@ export function MeetingsSection({
         <div className="min-w-0">
           <p className="font-semibold text-slate-900">{m.clientName}</p>
           <p className="text-xs text-slate-500">
-            {uaeTime(m.start)} UAE · {Math.round((Date.parse(m.end) - Date.parse(m.start)) / 60_000)} min · {m.staffName}
+            {uaeTime(m.start)} UAE · {Math.round((Date.parse(m.end) - Date.parse(m.start)) / 60_000)} min
+            {staff.some((r) => r.staffName === m.staffName) ? ` · ${m.staffName}` : ''}
           </p>
         </div>
         {m.phase === 'live' && <span className="rounded-full bg-emerald-50 px-2 py-0.5 text-[11px] font-bold text-emerald-700">Now</span>}
@@ -342,18 +343,20 @@ export function MeetingsSection({
                       ))}
                   </select>
                 </label>
-                <label className={label}>
-                  Team member
-                  <select className={input} value={draft.staffId} onChange={(e) => set({ staffId: e.target.value })}>
-                    <option value="">Choose automatically</option>
-                    {staff.map((r) => (
-                      <option key={r.id} value={r.id}>
-                        {r.staffName}
-                        {r.staffRole ? ` · ${r.staffRole}` : ''}
-                      </option>
-                    ))}
-                  </select>
-                </label>
+                {staff.length > 0 && (
+                  <label className={label}>
+                    Team member
+                    <select className={input} value={draft.staffId} onChange={(e) => set({ staffId: e.target.value })}>
+                      <option value="">Choose automatically</option>
+                      {staff.map((r) => (
+                        <option key={r.id} value={r.id}>
+                          {r.staffName}
+                          {r.staffRole ? ` · ${r.staffRole}` : ''}
+                        </option>
+                      ))}
+                    </select>
+                  </label>
+                )}
                 <label className={label}>
                   Client's language
                   <select className={input} value={draft.lang} onChange={(e) => set({ lang: e.target.value === 'AR' ? 'AR' : 'EN' })}>

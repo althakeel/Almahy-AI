@@ -322,9 +322,11 @@ export const OverviewSection: React.FC<Props> = ({ approvals, integrations, trai
                             {c.lastFrom === 'ai' ? 'AI: ' : ''}
                             {c.lastText}
                           </p>
-                          <p className="mt-0.5 truncate text-[11px] text-slate-400">
-                            {c.lineLabel} · {c.staffName}
-                          </p>
+                          {(training.data.whatsappRoutes ?? []).some((r) => r.enabled && r.staffName === c.staffName) && (
+                            <p className="mt-0.5 truncate text-[11px] text-slate-400">
+                              {c.lineLabel} · {c.staffName}
+                            </p>
+                          )}
                         </div>
                       </button>
                     </li>
