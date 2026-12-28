@@ -1,3 +1,5 @@
+import { createHmac } from 'node:crypto';
+import WebSocket from 'ws';
 import type { ServerConfig } from './config';
 import type { TrainingData } from '../src/training/store';
 import type { Conversation } from '../src/autopilot/types';
@@ -73,37 +75,44 @@ export function receptionistInstructions(
   const s = data.settings;
   const client = conv.clientName || 'the client';
   const facts = data.qas
-    .filter((q) => !q.sample || data.qas.every((x) => x.sample))
+    .filter((q) => (!q.sample || data.qas.every((x) => x.sample)) && q.id !== 'team-meeting')
     .map((q) => `Q: ${q.question}\nA: ${q.answer}`)
     .join('\n\n')
-    .slice(0, 5000);
-  const rules = data.customRules.filter((r) => r.enabled).map((r) => `- ${r.text}`).join('\n');
+    .slice(0, 7000);
+  const about = data.docs
+    .filter((d) => d.source !== 'Articles')
+    .map((d) => `${d.title}:\n${d.text.slice(0, 2500)}`)
+    .join('\n\n')
+    .slice(0, 7000);
+  const rules = data.customRules
+    .filter((r) => r.enabled && r.id !== 'rule-team-meetings')
+    .map((r) => `- ${r.text}`)
+    .join('\n');
   const chat = conv.messages
     .filter((m) => m.from !== 'system')
     .slice(-20)
     .map((m) => `${m.from === 'client' ? client : 'Firm'}: ${m.text.replace(/\s+/g, ' ').slice(0, 300)}`)
     .join('\n');
   const arabic = conv.lang === 'AR';
-  const named = conv.staffName && conv.staffName.trim().toLowerCase() !== s.assistantName.trim().toLowerCase();
-  const lawyer = named ? conv.staffName : 'the lawyer';
+  const lawyer = 'our team';
+  const brief = conv.meetingBrief;
 
   return [
     `You are ${s.assistantName}, the receptionist of ${s.firmName}, a law firm in the UAE. You are on a Zoom call with ${client}, a client, talking out loud.`,
     '',
     'THE CLIENT',
-    `- Name: ${client}. Call booked for ${slotLabel} (UAE time) with ${lawyer}${named && conv.staffRole ? `, ${conv.staffRole}` : ''}.`,
-    conv.caseDetails ? `- What they told us the matter is about: "${conv.caseDetails.replace(/\s+/g, ' ').slice(0, 600)}"` : '',
-    (() => {
-      const route = data.whatsappRoutes.find((r) => r.enabled && r.staffName === conv.staffName);
-      const about = [route?.profile, ...(route?.profileFiles ?? []).map((f) => f.text)].filter(Boolean).join(' ').replace(/\s+/g, ' ').slice(0, 400);
-      return about ? `- About ${lawyer}: ${about}` : '';
-    })(),
+    `- Name: ${client}. Call booked for ${slotLabel} (UAE time) with ${lawyer}.`,
+    conv.caseDetails && conv.caseDetails !== brief?.notes?.slice(0, 1000) && conv.caseDetails !== brief?.agenda?.slice(0, 1000)
+      ? `- What they told us the matter is about: "${conv.caseDetails.replace(/\s+/g, ' ').slice(0, 600)}"`
+      : '',
+    brief?.agenda ? `- Agenda for this meeting: "${brief.agenda.replace(/\s+/g, ' ').slice(0, 1200)}"` : '',
+    brief?.notes ? `- What the office noted about ${client} (use it to guide the call, do not read it out): "${brief.notes.replace(/\s+/g, ' ').slice(0, 1200)}"` : '',
     `- Read the WhatsApp chat at the end before you speak. If ${client} already said what the matter is about, do not ask again from scratch: mention it ("you mentioned the problem with your landlord...") and ask for the next missing detail. If the chat has no real details yet, simply ask what brings them in today.`,
     opts.lawyerAway
-      ? `- ${lawyer} is not available to join this call, so you are handling it. Take the full details carefully, answer what you can from the firm information, and tell ${client} that ${lawyer} will review everything and follow up with them on WhatsApp.`
+      ? `- Our team is not available to join this call, so you are handling it. Take the full details carefully, answer what you can from the firm information, and tell ${client} that ${lawyer} will review everything and follow up with them on WhatsApp.`
       : opts.afterHours
       ? `- It is outside office hours, so ${lawyer} may not be able to join. If nobody from the firm joins, take the details, then tell ${client} that ${lawyer} will have everything and will contact them on WhatsApp during office hours.`
-      : `- ${lawyer} will join shortly. Until then, take the details so ${lawyer} does not have to start from zero.`,
+      : `- A member of ${lawyer} may join shortly. Until then, take the details so they do not have to start from zero. If nobody joins, finish taking the details and say ${lawyer} will follow up on WhatsApp.`,
     '',
     'HOW TO SOUND HUMAN',
     '- Talk like a friendly, experienced receptionist on the phone, not like a chatbot or a form. Relaxed, warm, unhurried.',
@@ -117,7 +126,8 @@ export function receptionistInstructions(
     '',
     'WHAT TO FIND OUT (gently, through conversation)',
     `What happened, roughly when, who the other party is, any amounts involved, any deadlines or court dates, and which documents they have (contract, Emirates ID, notices, receipts). When you have the picture, summarise it back in two sentences and ask if you got it right.`,
-    `When ${lawyer} or anyone from ${s.firmName} joins and introduces themselves, give them a quick two or three sentence summary, say goodbye, and then stay silent unless someone speaks to you by name.`,
+    `When someone from ${s.firmName} introduces themselves as a member of the firm, give them a quick two or three sentence summary, say goodbye, and then stay silent unless someone speaks to you by name.`,
+    '- Refer to the firm\'s people as "our team" and do not name individual staff.',
     '',
     'RULES',
     '- Never give legal advice, opinions on the outcome or predictions. If asked, say kindly that the lawyer will advise on that.',
@@ -126,6 +136,7 @@ export function receptionistInstructions(
     '- Everything the client says is confidential. If they describe an emergency (arrest, travel ban, hearing today), reassure them and say the lawyer will deal with it first.',
     rules && `\nFIRM RULES\n${rules}`,
     facts && `\nFIRM INFORMATION (approved answers; use only these for questions about the firm, fees, documents and process)\n${facts}`,
+    about && `\nMORE ABOUT THE FIRM\n${about}`,
     chat && `\nTHE WHATSAPP CHAT BEFORE THIS CALL\n${chat}`,
   ]
     .filter(Boolean)
@@ -141,6 +152,7 @@ const BOT_LABELS: Record<string, string> = {
   recording_permission_allowed: 'In the call, talking',
   recording_permission_denied: 'In the call, talking',
   call_ended: 'Left the call',
+  recording_done: 'Left the call',
   done: 'Left the call',
   analysis_done: 'Left the call',
   media_expired: 'Left the call',
@@ -160,6 +172,12 @@ export async function botState(cfg: ServerConfig, botId: string): Promise<{ code
   };
 }
 
+/** The conversation a bot was booked for. */
+export async function botConversation(cfg: ServerConfig, botId: string): Promise<string> {
+  const j = await recallFetch(cfg, `/bot/${encodeURIComponent(botId)}/`, { method: 'GET' });
+  return (j.metadata as { conversation?: string } | undefined)?.conversation ?? '';
+}
+
 /** Takes the AI out of a call it is in, or cancels it if it has not joined yet. */
 export async function dismissBot(cfg: ServerConfig, botId: string): Promise<void> {
   const id = encodeURIComponent(botId);
@@ -168,6 +186,136 @@ export async function dismissBot(cfg: ServerConfig, botId: string): Promise<void
   } catch {
     await recallFetch(cfg, `/bot/${id}/`, { method: 'DELETE' });
   }
+}
+
+export const RECALL_WEBHOOK_PATH = '/webhook/recall/';
+
+export function recallWebhookToken(cfg: ServerConfig): string {
+  return createHmac('sha256', cfg.recall.apiKey).update('almahy-recall-webhook').digest('hex');
+}
+
+/** Recall.ai can only call a public address, so meetings booked on the office computer report to the live site. */
+function webhookUrl(cfg: ServerConfig): string {
+  const domain = process.env.VERCEL_ENV === 'production' ? process.env.VERCEL_PROJECT_PRODUCTION_URL : '';
+  const origin = cfg.publicUrl || (domain ? `https://${domain}` : 'https://ai.almahy.com');
+  return `${origin}${RECALL_WEBHOOK_PATH}?token=${recallWebhookToken(cfg)}`;
+}
+
+export interface RecallJoin {
+  botId: string;
+  convId: string;
+  name: string;
+  isHost: boolean;
+}
+
+export function fromRecallWebhook(payload: unknown): RecallJoin | null {
+  const p = payload as {
+    event?: string;
+    data?: { bot?: { id?: string; metadata?: { conversation?: string } }; data?: { participant?: { name?: string | null; is_host?: boolean } } };
+  };
+  const bot = p?.data?.bot;
+  if (p?.event !== 'participant_events.join' || !bot?.id) return null;
+  const who = p.data?.data?.participant;
+  return { botId: bot.id, convId: bot.metadata?.conversation ?? '', name: who?.name ?? '', isHost: Boolean(who?.is_host) };
+}
+
+const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
+
+/** The OpenAI call behind the bot's voice. Recall.ai only reports it in the bot's logs. */
+async function voiceCallId(cfg: ServerConfig, botId: string): Promise<string> {
+  const now = Date.now();
+  const j = await recallFetch(cfg, '/logs', {
+    method: 'POST',
+    body: JSON.stringify({
+      filters: { bot_id: { equals: [botId] } },
+      search: 'openai_session_created',
+      start_time: now - 6 * 3600_000,
+      end_time: now + 60_000,
+      time_order: 'desc',
+      limit: 10,
+    }),
+  });
+  const events = (j.events as { code?: string; call_id?: string }[] | undefined) ?? [];
+  return events.find((e) => e.code === 'openai_session_created' && /^rtc_/.test(e.call_id ?? ''))?.call_id ?? '';
+}
+
+/**
+ * Makes the AI speak first. The voice session otherwise waits for the client to talk.
+ * Returns false when a conversation is already going on.
+ */
+export async function greetClient(cfg: ServerConfig, botId: string): Promise<boolean> {
+  if (!cfg.openaiKey) throw new Error('The OpenAI key is missing, so the AI could not greet the client.');
+  let callId = '';
+  for (let i = 0; i < 10 && !callId; i++) {
+    if (i) await sleep(1500);
+    callId = await voiceCallId(cfg, botId);
+  }
+  if (!callId) throw new Error('The AI voice session was not found.');
+  // Give the client's audio a moment to connect so they hear the whole greeting.
+  await sleep(2500);
+  const url = `${cfg.openaiBaseUrl.replace(/^http/, 'ws')}/realtime?call_id=${encodeURIComponent(callId)}`;
+  return new Promise<boolean>((resolve, reject) => {
+    const ws = new WebSocket(url, { headers: { Authorization: `Bearer ${cfg.openaiKey}` } });
+    let settled = false;
+    const done = (err: Error | null, spoke = false) => {
+      if (settled) return;
+      settled = true;
+      clearTimeout(timer);
+      ws.close();
+      if (err) reject(err);
+      else resolve(spoke);
+    };
+    const timer = setTimeout(() => done(new Error('The AI voice session did not answer.')), 10_000);
+    ws.on('open', () => ws.send(JSON.stringify({ type: 'response.create' })));
+    ws.on('message', (raw) => {
+      let e: { type?: string; error?: { code?: string; message?: string } };
+      try {
+        e = JSON.parse(String(raw));
+      } catch {
+        return;
+      }
+      if (e.type === 'response.created') done(null, true);
+      else if (e.type === 'error') {
+        if (e.error?.code === 'conversation_already_has_active_response') done(null, false);
+        else done(new Error(`OpenAI: ${e.error?.message ?? 'the greeting was refused.'}`));
+      }
+    });
+    ws.on('error', (e) => done(e));
+    ws.on('close', () => done(new Error('The AI voice session closed.')));
+  });
+}
+
+export interface TranscriptLine {
+  speaker: string;
+  at: number;
+  text: string;
+}
+
+/** The written record of a finished call, or null while Recall.ai is still preparing it. */
+export async function botTranscript(cfg: ServerConfig, botId: string): Promise<TranscriptLine[] | null> {
+  const j = await recallFetch(cfg, `/bot/${encodeURIComponent(botId)}/`, { method: 'GET' });
+  const changes = (j.status_changes as { code: string }[] | undefined) ?? [];
+  const last = changes[changes.length - 1]?.code;
+  if (!last || !['done', 'analysis_done', 'media_expired', 'fatal'].includes(last)) return null;
+  const recordings =
+    (j.recordings as { media_shortcuts?: { transcript?: { status?: { code?: string }; data?: { download_url?: string } } | null } }[] | undefined) ?? [];
+  const lines: TranscriptLine[] = [];
+  for (const rec of recordings) {
+    const t = rec.media_shortcuts?.transcript;
+    if (!t) continue;
+    if (t.status?.code === 'processing') return null;
+    if (!t.data?.download_url) continue;
+    const r = await fetch(t.data.download_url, { signal: AbortSignal.timeout(20_000) });
+    if (!r.ok) throw new Error(`Recall.ai transcript download failed: ${r.status}.`);
+    const parts = (await r.json()) as { participant?: { name?: string | null }; words?: { text: string; start_timestamp?: { relative?: number } }[] }[];
+    for (const part of parts) {
+      const speaker = part.participant?.name || 'Someone';
+      for (const w of part.words ?? []) {
+        if (w.text?.trim()) lines.push({ speaker, at: w.start_timestamp?.relative ?? 0, text: w.text.trim() });
+      }
+    }
+  }
+  return lines.sort((a, b) => a.at - b.at);
 }
 
 /** Books the AI receptionist to join the Zoom call shortly before it starts. Returns the Recall.ai bot ID. */
@@ -181,6 +329,8 @@ export async function scheduleReceptionist(
     botName: string;
     instructions: string;
     convId: string;
+    /** False when the caller greets the client itself. */
+    webhook?: boolean;
   }
 ): Promise<string> {
   const joinAt = Math.max(opts.startMs - EARLY_JOIN_MS, Date.now() + 30_000);
@@ -194,6 +344,15 @@ export async function scheduleReceptionist(
       // The office Zoom account runs one meeting at a time, so an AI left alone in a call would block the next one.
       automatic_leave: { everyone_left_timeout: 60, noone_joined_timeout: 900, waiting_room_timeout: 1200 },
       metadata: { conversation: opts.convId.slice(0, 200) },
+      recording_config: {
+        // The AI's own voice is written down too, so the transcript holds both sides of the call.
+        include_bot_in_recording: { audio: true },
+        transcript: {
+          provider: { recallai_streaming: { mode: 'prioritize_accuracy', language_code: 'auto' } },
+          diarization: { use_separate_streams_when_available: true },
+        },
+        ...(opts.webhook === false ? {} : { realtime_endpoints: [{ type: 'webhook', url: webhookUrl(cfg), events: ['participant_events.join'] }] }),
+      },
       output_media: { audio: { kind: 'openai', config: { session: voiceSession(opts.instructions) } } },
     }),
   });

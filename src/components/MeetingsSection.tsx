@@ -1,8 +1,8 @@
 import React, { useCallback, useEffect, useState } from 'react';
-import { Check, Copy, ExternalLink, Loader2, Send, Sparkles, Video } from 'lucide-react';
+import { Bot, Check, Copy, ExternalLink, FileText, Loader2, Send, Sparkles, Video } from 'lucide-react';
 import { autopilotApi } from '../autopilot/client';
 import { useLiveRefresh } from '../autopilot/live';
-import type { AutopilotStatus, ConversationSummary, MeetingDraft, MeetingInfo } from '../autopilot/types';
+import type { AutopilotStatus, ConversationSummary, MeetingDraft, MeetingInfo, MeetingRecord } from '../autopilot/types';
 import type { TrainingStore } from '../training/store';
 import type { NavOpts, NavPage } from '../types';
 
@@ -52,6 +52,41 @@ function JoinLink({ url }: { url: string }) {
   );
 }
 
+function MeetingNotes({ record, ended }: { record: MeetingRecord; ended: boolean }) {
+  const [open, setOpen] = useState(false);
+  if (record.status === 'pending') {
+    return ended ? <p className="mt-3 text-xs text-slate-500">The AI is preparing the notes of this meeting…</p> : null;
+  }
+  if (record.status === 'none') return <p className="mt-3 text-xs text-slate-500">Nothing was said in this meeting, so there are no notes.</p>;
+  return (
+    <div className="mt-3 rounded-lg bg-slate-50 p-3 ring-1 ring-slate-200">
+      <p className="flex items-center gap-1.5 text-xs font-bold text-slate-800">
+        <FileText size={13} className="text-[#00a884]" /> Meeting notes
+      </p>
+      <p dir="auto" className="mt-2 whitespace-pre-line text-sm leading-relaxed text-slate-700">
+        {record.notes}
+      </p>
+      {record.transcript && (
+        <>
+          <button
+            type="button"
+            aria-expanded={open}
+            onClick={() => setOpen((o) => !o)}
+            className="mt-3 cursor-pointer text-xs font-semibold text-[#008069] underline"
+          >
+            {open ? 'Hide full transcript' : 'Show full transcript'}
+          </button>
+          {open && (
+            <p dir="auto" className="mt-2 max-h-96 overflow-y-auto whitespace-pre-line rounded-md bg-white p-3 text-xs leading-relaxed text-slate-700 ring-1 ring-slate-200">
+              {record.transcript}
+            </p>
+          )}
+        </>
+      )}
+    </div>
+  );
+}
+
 export function MeetingsSection({
   store,
   live,
@@ -79,6 +114,10 @@ export function MeetingsSection({
   const [chat, setChat] = useState<{ from: 'me' | 'ai'; text: string }[]>([]);
   const [draft, setDraft] = useState<MeetingDraft | null>(null);
   const [sendWhatsApp, setSendWhatsApp] = useState(true);
+  const [aiChoice, setAiChoice] = useState<boolean | null>(null);
+  const [sending, setSending] = useState('');
+  const recallOn = live ? live.recall : false;
+  const withAi = recallOn && (aiChoice ?? store.data.settings.zoomVoiceAgent);
   const [busy, setBusy] = useState<'' | 'plan' | 'create'>('');
   const [error, setError] = useState('');
   const [created, setCreated] = useState<{ meeting: MeetingInfo; sent: boolean; problem?: string } | null>(null);
@@ -96,6 +135,24 @@ export function MeetingsSection({
   }, []);
   useEffect(load, [load]);
   useLiveRefresh(['conversations'], load, 3000);
+  const watching = (meetings ?? []).some((m) => m.record?.status === 'pending' && m.phase !== 'upcoming');
+  useEffect(() => {
+    if (!watching) return;
+    const t = setInterval(() => void autopilotApi.meetings().then(setMeetings).catch(() => undefined), 30_000);
+    return () => clearInterval(t);
+  }, [watching]);
+
+  const sendAi = async (convId: string) => {
+    setSending(convId);
+    setError('');
+    try {
+      setMeetings(await autopilotApi.addReceptionist(convId));
+    } catch (err) {
+      setError((err as Error).message);
+    } finally {
+      setSending('');
+    }
+  };
 
   const set = (patch: Partial<MeetingDraft>) => setDraft((d) => (d ? { ...d, ...patch } : d));
 
@@ -127,6 +184,7 @@ export function MeetingsSection({
     setText('');
     setError('');
     setSendWhatsApp(true);
+    setAiChoice(null);
   };
 
   const create = async () => {
@@ -134,7 +192,7 @@ export function MeetingsSection({
     setBusy('create');
     setError('');
     try {
-      const r = await autopilotApi.createMeeting(draft, sendWhatsApp && Boolean(draft.clientPhone.trim()));
+      const r = await autopilotApi.createMeeting(draft, sendWhatsApp && Boolean(draft.clientPhone.trim()), withAi);
       setCreated(r);
       reset();
       window.scrollTo({ top: 0, behavior: 'smooth' });
@@ -181,10 +239,28 @@ export function MeetingsSection({
       {m.title && <p className="mt-2 text-sm font-medium text-slate-800">{m.title}</p>}
       {m.agenda && <p className="mt-1 whitespace-pre-line text-sm text-slate-600">{m.agenda}</p>}
       {m.notes && <p className="mt-1 whitespace-pre-line text-xs text-slate-500">About the client: {m.notes}</p>}
+      {m.ai && m.phase !== 'ended' && (
+        <p className={`mt-2 flex items-center gap-1.5 text-xs font-medium ${m.ai.code === 'fatal' ? 'text-rose-700' : 'text-[#075e54]'}`}>
+          <Bot size={14} /> AI receptionist: {m.ai.label}
+          {m.ai.detail ? ` (${m.ai.detail})` : ''}
+          {m.ai.code === 'in_waiting_room' ? '. Admit it in Zoom.' : ''}
+        </p>
+      )}
+      {m.record && <MeetingNotes record={m.record} ended={m.phase === 'ended'} />}
       {m.phase !== 'ended' && (
         <div className="mt-3 flex flex-wrap gap-2">
           <JoinLink url={m.joinUrl} />
           <CopyLink url={m.joinUrl} />
+          {recallOn && (!m.ai || m.ai.code === 'fatal') && Date.parse(m.end) > Date.now() && (
+            <button
+              type="button"
+              disabled={Boolean(sending)}
+              onClick={() => void sendAi(m.convId)}
+              className="inline-flex cursor-pointer items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-50 disabled:opacity-50"
+            >
+              {sending === m.convId ? <Loader2 size={13} className="animate-spin" /> : <Bot size={13} />} Send AI receptionist
+            </button>
+          )}
         </div>
       )}
     </li>
@@ -223,6 +299,7 @@ export function MeetingsSection({
               ? `The link could not be sent on WhatsApp: ${created.problem}`
               : 'Share the link with the client yourself.'}
           </p>
+          {created.meeting.ai && <p className="mt-1 text-sm text-emerald-800">The AI receptionist will join and greet the client.</p>}
           <div className="mt-3 flex flex-wrap gap-2">
             <JoinLink url={created.meeting.joinUrl} />
             <CopyLink url={created.meeting.joinUrl} />
@@ -378,7 +455,9 @@ export function MeetingsSection({
                 <label className={`${label} sm:col-span-2`}>
                   About the client
                   <textarea className={input} dir="auto" rows={2} value={draft.notes} maxLength={2000} onChange={(e) => set({ notes: e.target.value })} />
-                  <span className="mt-1 block font-normal text-slate-400">Only your team sees this.</span>
+                  <span className="mt-1 block font-normal text-slate-400">
+                    {withAi ? 'Only your team and the AI receptionist see this.' : 'Only your team sees this.'}
+                  </span>
                 </label>
               </div>
 
@@ -392,6 +471,24 @@ export function MeetingsSection({
                 <input
                   type="checkbox"
                   className="mt-1 accent-[#008069]"
+                  checked={withAi}
+                  disabled={!recallOn}
+                  onChange={(e) => setAiChoice(e.target.checked)}
+                />
+                <span>
+                  <strong>AI receptionist joins and speaks to the client</strong>
+                  <span className="block text-xs">
+                    {recallOn
+                      ? 'The client enters without a waiting room. The AI greets them and saves the transcript and notes here.'
+                      : 'Connect Recall.ai on the Connections page to use this.'}
+                  </span>
+                </span>
+              </label>
+
+              <label className="mt-2 flex cursor-pointer items-start gap-2 rounded-lg bg-[#e7f8f3] p-3 text-sm text-[#075e54]">
+                <input
+                  type="checkbox"
+                  className="mt-1 accent-[#008069]"
                   checked={sendWhatsApp && Boolean(draft.clientPhone.trim())}
                   disabled={!draft.clientPhone.trim()}
                   onChange={(e) => setSendWhatsApp(e.target.checked)}
@@ -400,7 +497,9 @@ export function MeetingsSection({
                   <strong>Send the Zoom link to the client on WhatsApp</strong>
                   <span className="block text-xs">
                     {draft.clientPhone.trim()
-                      ? 'The client is told the meeting is with our team.'
+                      ? withAi
+                        ? 'The client is told our AI assistant will welcome them.'
+                        : 'The client is told the meeting is with our team.'
                       : 'Add a WhatsApp number to send the link.'}
                   </span>
                 </span>

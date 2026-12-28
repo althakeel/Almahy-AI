@@ -144,6 +144,8 @@ export interface AssistantSettings {
   bookingDaysAhead: number;
   /** Version of the reply wording. Older saved wording is refreshed when this is missing or lower. */
   humanVersion?: number;
+  /** Set once the AI receptionist has been switched on for saved settings. */
+  receptionistVersion?: number;
 }
 
 export interface TrainingData {
@@ -200,7 +202,8 @@ export const DEFAULT_SETTINGS: AssistantSettings = {
   autoReplyMode: 'all',
   aiHandlesSensitive: true,
   autoBook: true,
-  zoomVoiceAgent: false,
+  zoomVoiceAgent: true,
+  receptionistVersion: 1,
   lawyerApproval: true,
   approvalWaitMin: 5,
   autoLearn: true,
@@ -304,9 +307,16 @@ export const DEFAULT_DATA: TrainingData = {
 
 const KEY = 'almahy.training.v1';
 
+/** Saved settings with the defaults filled in. Settings saved before the receptionist came back get it switched on. */
+export function mergeSettings(saved: Partial<AssistantSettings> | undefined): AssistantSettings {
+  const merged = { ...DEFAULT_SETTINGS, ...(saved ?? {}) };
+  if (!saved?.receptionistVersion) merged.zoomVoiceAgent = true;
+  return merged;
+}
+
 /** Keeps the firm's own settings, but refreshes the reply wording and tone to the newer, more human version. */
 function upgradeSettings(saved: Partial<AssistantSettings> | undefined): AssistantSettings {
-  const merged = { ...DEFAULT_SETTINGS, ...(saved ?? {}) };
+  const merged = mergeSettings(saved);
   if ((saved?.humanVersion ?? 0) >= (DEFAULT_SETTINGS.humanVersion ?? 3)) return merged;
   return {
     ...merged,
@@ -892,7 +902,8 @@ function candidatesFor(data: TrainingData): Candidate[] {
       kind: 'example',
     });
   }
-  return out;
+  // These were written while only staff attended meetings.
+  return data.settings.zoomVoiceAgent ? out.filter((c) => c.id !== 'team-meeting' && c.id !== 'ex-team-2') : out;
 }
 
 /** Works out the reply language: the client's own style, or just Arabic script versus not. */
@@ -1135,14 +1146,17 @@ export function exampleLines(d: TrainingData): string[] {
   if (!d.examples?.length) return [];
   return [
     `EXAMPLES OF HOW THE FIRM TALKS (copy this voice, length and warmth; do not copy the facts into other answers)`,
-    ...d.examples.slice(0, 20).map((x) => `Client: ${x.client}\nReply: ${x.reply}`),
+    ...d.examples
+      .filter((x) => !(d.settings.zoomVoiceAgent && x.id === 'ex-team-2'))
+      .slice(0, 20)
+      .map((x) => `Client: ${x.client}\nReply: ${x.reply}`),
     ``,
   ];
 }
 
 export function buildSystemPrompt(d: TrainingData): string {
   const s = d.settings;
-  const rules = d.customRules.filter((r) => r.enabled).map((r) => `- ${r.text}`);
+  const rules = d.customRules.filter((r) => r.enabled && !(s.zoomVoiceAgent && r.id === 'rule-team-meetings')).map((r) => `- ${r.text}`);
   const realQas = d.qas.filter((q) => !q.sample);
   const qasToInclude = realQas.length > 0 ? realQas : d.qas;
   const qaBlock = qasToInclude.map(qaPromptText).join('\n\n');

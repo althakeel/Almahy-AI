@@ -1,7 +1,7 @@
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import type { Env, ServerConfig } from './config';
 import { googleReady, readConfig, recallReady, zoomReady } from './config';
-import { checkRecall, receptionistInstructions, scheduleReceptionist } from './recall';
+import { RECALL_WEBHOOK_PATH, checkRecall, fromRecallWebhook, recallWebhookToken, receptionistInstructions, scheduleReceptionist } from './recall';
 import {
   describeConnections,
   openConnections,
@@ -100,7 +100,7 @@ function relevanceSyncFor(ap: Autopilot, dir: string): RelevanceSync {
 }
 
 function summary(c: Conversation): ConversationSummary {
-  const { messages, seenIds: _s, pendingSlots: _p, ...rest } = c;
+  const { messages, seenIds: _s, pendingSlots: _p, meetingRecord: _m, ...rest } = c;
   const last = [...messages].reverse().find((m) => m.from !== 'system') ?? messages[messages.length - 1];
   const lastText = last?.media
     ? `${last.media.kind === 'pdf' ? 'PDF' : last.media.kind === 'video' ? 'Video' : 'Photo'}${last.text && last.text !== last.media.name ? `: ${last.text}` : ''}`
@@ -217,6 +217,13 @@ export function createApiHandler(getEnv: () => Env): ApiHandler {
       5 * 60_000
     );
     summaries.__almahyZoomSummaries.unref();
+    const records = globalThis as { __almahyMeetingRecords?: ReturnType<typeof setInterval> };
+    clearInterval(records.__almahyMeetingRecords);
+    records.__almahyMeetingRecords = setInterval(
+      () => void autopilotFor(getConfig).collectMeetingRecords().catch(() => undefined),
+      60_000
+    );
+    records.__almahyMeetingRecords.unref();
     const approvals = globalThis as { __almahyApprovals?: ReturnType<typeof setInterval> };
     clearInterval(approvals.__almahyApprovals);
     approvals.__almahyApprovals = setInterval(() => void autopilotFor(getConfig).expireApprovals().catch(() => undefined), 20_000);
@@ -267,6 +274,7 @@ export function createApiHandler(getEnv: () => Env): ApiHandler {
           await ap.db.deferred(async () => {
             await ap.expireApprovals().catch(() => undefined);
             await ap.handleIncoming(msg);
+            await ap.collectMeetingRecords().catch(() => undefined);
           });
         } finally {
           await ap.db.flush();
@@ -279,6 +287,22 @@ export function createApiHandler(getEnv: () => Env): ApiHandler {
         await ap.db.log({ level: 'error', text: `Could not process a WhatsApp message: ${(e as Error).message}` }).catch(() => undefined);
         // Green API sends it again in a minute; a message already recorded is not answered twice.
         return sendText(res, 503, 'Try again.');
+      }
+      return sendText(res, 200, 'OK');
+    }
+
+    /* Recall.ai reports who joins a Zoom call, so the AI receptionist can greet them. */
+
+    if (path === RECALL_WEBHOOK_PATH || path === RECALL_WEBHOOK_PATH.slice(0, -1)) {
+      if (method !== 'POST') return sendText(res, 405, 'Method not allowed.');
+      if (!recallReady(cfg) || !safeEqual(url.searchParams.get('token') ?? '', recallWebhookToken(cfg))) {
+        return sendText(res, 401, 'Unauthorized.');
+      }
+      const join = fromRecallWebhook(await readJson(req, 200_000).catch(() => null));
+      if (join) {
+        await ap.db.refresh().catch(() => undefined);
+        await ap.receptionistJoin(join).catch(() => undefined);
+        await ap.db.flush().catch(() => undefined);
       }
       return sendText(res, 200, 'OK');
     }
@@ -817,7 +841,7 @@ export function createApiHandler(getEnv: () => Env): ApiHandler {
             }
           }
           try {
-            return sendJson(res, 200, await ap.startZoom(id, { startMs }));
+            return sendJson(res, 200, await ap.startZoom(id, { startMs, ai: typeof b.ai === 'boolean' ? b.ai : undefined }));
           } catch (e) {
             return sendJson(res, 400, { error: (e as Error).message });
           }
@@ -836,7 +860,23 @@ export function createApiHandler(getEnv: () => Env): ApiHandler {
       }
 
       if (path === '/api/autopilot/meetings' && method === 'GET') {
+        if (process.env.VERCEL) {
+          await ap.collectMeetingRecords().catch(() => undefined);
+          await ap.db.flush().catch(() => undefined);
+        }
         return sendJson(res, 200, { meetings: await ap.meetings() });
+      }
+
+      if (path === '/api/autopilot/meetings/receptionist' && method === 'POST') {
+        const b = await readJson<{ convId?: unknown; botId?: unknown }>(req, 2_000);
+        if (typeof b.convId !== 'string' || !b.convId) return sendJson(res, 400, { error: 'Pick a meeting.' });
+        try {
+          await ap.addReceptionist(b.convId, typeof b.botId === 'string' && b.botId ? b.botId : undefined);
+          await ap.db.flush();
+          return sendJson(res, 200, { meetings: await ap.meetings() });
+        } catch (e) {
+          return sendJson(res, 400, { error: (e as Error).message });
+        }
       }
 
       if (path === '/api/autopilot/meetings/plan' && method === 'POST') {
@@ -848,9 +888,9 @@ export function createApiHandler(getEnv: () => Env): ApiHandler {
       }
 
       if (path === '/api/autopilot/meetings' && method === 'POST') {
-        const b = await readJson<{ draft?: unknown; sendWhatsApp?: unknown }>(req, 40_000);
+        const b = await readJson<{ draft?: unknown; sendWhatsApp?: unknown; ai?: unknown }>(req, 40_000);
         try {
-          const result = await ap.createPlannedMeeting(b.draft, b.sendWhatsApp === true);
+          const result = await ap.createPlannedMeeting(b.draft, b.sendWhatsApp === true, typeof b.ai === 'boolean' ? b.ai : undefined);
           await ap.db.flush();
           return sendJson(res, 200, result);
         } catch (e) {

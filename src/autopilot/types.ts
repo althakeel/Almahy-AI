@@ -46,9 +46,20 @@ export interface MeetingInfo {
   /** The AI receptionist, when one was sent to this call. */
   ai?: { code: string; label: string; detail?: string };
   summary?: 'pending' | 'done' | 'none';
+  record?: MeetingRecord;
   title?: string;
   agenda?: string;
   notes?: string;
+}
+
+/** What was said in a Zoom meeting. */
+export interface MeetingRecord {
+  status: 'pending' | 'done' | 'none';
+  /** Notes written by the AI from the transcript. */
+  notes?: string;
+  /** One line per turn: "Name: what they said". */
+  transcript?: string;
+  checkedAt?: string;
 }
 
 /** A Zoom meeting the AI prepared from what staff typed. Staff check it before it is created. */
@@ -129,6 +140,9 @@ export interface Conversation {
   meetingSummary?: 'pending' | 'done' | 'none';
   /** Recall.ai bot booked to join the call as the AI receptionist. */
   recallBotId?: string;
+  /** The bot that already greeted the client. */
+  recallGreeted?: string;
+  meetingRecord?: MeetingRecord;
   meetingStartsAt?: string;
   zoomJoinUrl?: string;
   summaryCheckedAt?: string;
@@ -145,7 +159,7 @@ export interface Conversation {
   externalUpdatedAt?: string;
 }
 
-export type ConversationSummary = Omit<Conversation, 'messages' | 'seenIds' | 'pendingSlots'> & {
+export type ConversationSummary = Omit<Conversation, 'messages' | 'seenIds' | 'pendingSlots' | 'meetingRecord'> & {
   lastText: string;
   lastFrom: MessageAuthor;
   /** False when the last staff or AI message was not delivered to WhatsApp. */

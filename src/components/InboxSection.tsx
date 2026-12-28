@@ -116,7 +116,7 @@ const uaeInputToIso = (v: string) => new Date(`${v}:00+04:00`).toISOString();
 const uaeInputValue = (ms: number) => new Date(ms + 4 * 3600_000).toISOString().slice(0, 16);
 
 /** The client asked for a call: the lawyer accepts or declines it. */
-function CallApproval({ conv, onDone }: { conv: Conversation; onDone: (c: Conversation, approved: boolean) => void }) {
+function CallApproval({ conv, ai, onDone }: { conv: Conversation; ai: boolean; onDone: (c: Conversation, approved: boolean) => void }) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const req = conv.approval;
@@ -138,7 +138,7 @@ function CallApproval({ conv, onDone }: { conv: Conversation; onDone: (c: Conver
       <Video size={14} />
       <span className="min-w-0 flex-1">
         Call request {req.code}: {req.instant ? 'the client wants to talk now' : `for ${req.slot.label}`}. Waiting for{' '}
-        <b>{conv.staffName}</b> to accept by {by}.
+        <b>{conv.staffName}</b> to accept{ai ? `; at ${by} the AI receptionist takes the call.` : ` by ${by}.`}
         {error && <span className="ml-2 text-red-700">{error}</span>}
       </span>
       <button
@@ -153,14 +153,16 @@ function CallApproval({ conv, onDone }: { conv: Conversation; onDone: (c: Conver
         onClick={() => void decide('decline')}
         className="cursor-pointer rounded-lg border border-violet-300 bg-white px-3 py-1.5 font-semibold text-violet-800 hover:bg-violet-100 disabled:opacity-50"
       >
-        Decline
+        {ai ? 'AI takes it' : 'Decline'}
       </button>
     </div>
   );
 }
 
-function ZoomCallButton({ conv, onDone }: { conv: Conversation; onDone: (c: Conversation) => void }) {
+function ZoomCallButton({ conv, aiDefault, onDone }: { conv: Conversation; aiDefault: boolean; onDone: (c: Conversation) => void }) {
   const [open, setOpen] = useState(false);
+  const [aiChoice, setAi] = useState<boolean | null>(null);
+  const ai = aiChoice ?? aiDefault;
   const [when, setWhen] = useState<'now' | 'later'>('now');
   const [at, setAt] = useState(() => uaeInputValue(Math.ceil((Date.now() + 3600_000) / 1800_000) * 1800_000));
   const [busy, setBusy] = useState(false);
@@ -180,7 +182,7 @@ function ZoomCallButton({ conv, onDone }: { conv: Conversation; onDone: (c: Conv
     setBusy(true);
     setError('');
     try {
-      onDone(await autopilotApi.startZoom(conv.id, when === 'now' ? null : uaeInputToIso(at)));
+      onDone(await autopilotApi.startZoom(conv.id, when === 'now' ? null : uaeInputToIso(at), aiChoice ?? undefined));
       setOpen(false);
     } catch (e) {
       setError((e as Error).message);
@@ -225,9 +227,14 @@ function ZoomCallButton({ conv, onDone }: { conv: Conversation; onDone: (c: Conv
             </label>
           )}
 
-          <p className="mt-3 rounded-lg bg-[#e7f8f3] p-2.5 text-xs text-[#075e54]">
-            The client is told this call is with our team. A team member joins the call.
-          </p>
+          <label className="mt-3 flex cursor-pointer items-start gap-2 rounded-lg bg-[#e7f8f3] p-2.5 text-xs text-[#075e54]">
+            <input type="checkbox" checked={ai} onChange={(e) => setAi(e.target.checked)} className="mt-0.5 accent-[#008069]" />
+            <span>
+              <strong>AI receptionist joins and speaks to the client</strong>
+              <br />
+              It greets them, takes the case details and saves notes of the call.
+            </span>
+          </label>
 
           {error && <p className="mt-2 text-xs font-medium text-rose-600">{error}</p>}
           <button
@@ -748,6 +755,7 @@ export function InboxSection({
                 {conv.source !== 'relevance' && (
                   <ZoomCallButton
                     conv={conv}
+                    aiDefault={store.data.settings.zoomVoiceAgent}
                     onDone={(c) => {
                       setConv(c);
                       refreshList();
@@ -768,12 +776,15 @@ export function InboxSection({
             {conv.approval ? (
               <CallApproval
                 conv={conv}
+                ai={store.data.settings.zoomVoiceAgent}
                 onDone={(c, approved) => {
                   setConv(c);
                   refreshList();
                   setNotice(
                     approved
                       ? 'Call accepted. The Zoom link was sent to the client.'
+                      : c.status === 'booked'
+                      ? 'The AI receptionist takes this call. The Zoom link was sent to the client.'
                       : 'Call declined. The client was told our team will contact them.'
                   );
                 }}

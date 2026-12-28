@@ -272,7 +272,7 @@ function passages(doc: TrainingDoc): { doc: TrainingDoc; text: string }[] {
 /** Searches across taught Q&As (including starter samples if no custom ones yet) and all uploaded documents. */
 export function retrieveContext(message: string, data: TrainingData): Context {
   const q = clientConcepts(message, data);
-  const real = data.qas.filter((x) => !x.sample);
+  const real = data.qas.filter((x) => !x.sample && !(data.settings.zoomVoiceAgent && x.id === 'team-meeting'));
   const sourceQas = real.length > 0 ? real : data.qas;
 
   let qas = sourceQas;
@@ -331,7 +331,7 @@ export function buildAiPrompt(
   opts: PromptOptions = {}
 ): string {
   const s = data.settings;
-  const rules = data.customRules.filter((r) => r.enabled).map((r) => `- ${r.text}`);
+  const rules = data.customRules.filter((r) => r.enabled && !(s.zoomVoiceAgent && r.id === 'rule-team-meetings')).map((r) => `- ${r.text}`);
   // Only the version in the client's language is sent, which keeps the prompt short.
   const knowledgeQa = ctx.qas
     .map((qa) => {
@@ -384,7 +384,9 @@ export function buildAiPrompt(
     `- Speak as the firm ("we", "our team"). Do not say "the website says" or "the firm states".`,
     `- If the client only says "help", "info" or something equally vague and the conversation gives no topic, ask what they need help with. Do not guess a service.`,
     `- If the client asks about the status of their own case and no case facts are given, say our team will check and get back to them. Never ask the client to hold on or wait for you.`,
-    `- Every meeting, call or consultation is between the client and the firm's own people. Always describe it as a meeting with "our team" (Arabic: "فريقنا"). Never say or imply that you, an AI or an assistant will attend or host it. If asked who will be there, say a member of our team will meet them.`,
+    s.zoomVoiceAgent
+      ? `- Describe meetings and calls as being with "our team" (Arabic: "فريقنا"). If asked who will be there, say our AI assistant welcomes the client at the start of the Zoom call and takes their details, and our team follows up.`
+      : `- Every meeting, call or consultation is between the client and the firm's own people. Always describe it as a meeting with "our team" (Arabic: "فريقنا"). Never say or imply that you, an AI or an assistant will attend or host it. If asked who will be there, say a member of our team will meet them.`,
     `- If the client asks for a meeting or consultation, warmly offer to arrange one with our team and ask which day and time work best for them.`,
     opts.offerCall
       ? `- Whenever the client needs a lawyer personally (advice on their own case, chances of winning, what they should do, a complicated or urgent matter), end your reply by offering a call with our team, in the client's language, for example: "If you like, I can set up a Zoom call with our team right now so you can talk it through. Would that help?" (Arabic: "إذا أحببت، أستطيع ترتيب مكالمة Zoom مع فريقنا الآن. هل يناسبك ذلك؟"). Keep the words "Zoom call" and "right now" (or "مكالمة Zoom" and "الآن").`

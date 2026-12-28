@@ -31,2165 +31,6 @@ var __toESM = (mod, isNodeMode, target) => (target = mod != null ? __create(__ge
   mod
 ));
 
-// node_modules/react/cjs/react.production.min.js
-var require_react_production_min = __commonJS({
-  "node_modules/react/cjs/react.production.min.js"(exports) {
-    "use strict";
-    var l = Symbol.for("react.element");
-    var n = Symbol.for("react.portal");
-    var p = Symbol.for("react.fragment");
-    var q = Symbol.for("react.strict_mode");
-    var r = Symbol.for("react.profiler");
-    var t = Symbol.for("react.provider");
-    var u = Symbol.for("react.context");
-    var v = Symbol.for("react.forward_ref");
-    var w = Symbol.for("react.suspense");
-    var x = Symbol.for("react.memo");
-    var y = Symbol.for("react.lazy");
-    var z = Symbol.iterator;
-    function A(a) {
-      if (null === a || "object" !== typeof a) return null;
-      a = z && a[z] || a["@@iterator"];
-      return "function" === typeof a ? a : null;
-    }
-    var B = { isMounted: function() {
-      return false;
-    }, enqueueForceUpdate: function() {
-    }, enqueueReplaceState: function() {
-    }, enqueueSetState: function() {
-    } };
-    var C = Object.assign;
-    var D = {};
-    function E(a, b, e) {
-      this.props = a;
-      this.context = b;
-      this.refs = D;
-      this.updater = e || B;
-    }
-    E.prototype.isReactComponent = {};
-    E.prototype.setState = function(a, b) {
-      if ("object" !== typeof a && "function" !== typeof a && null != a) throw Error("setState(...): takes an object of state variables to update or a function which returns an object of state variables.");
-      this.updater.enqueueSetState(this, a, b, "setState");
-    };
-    E.prototype.forceUpdate = function(a) {
-      this.updater.enqueueForceUpdate(this, a, "forceUpdate");
-    };
-    function F() {
-    }
-    F.prototype = E.prototype;
-    function G(a, b, e) {
-      this.props = a;
-      this.context = b;
-      this.refs = D;
-      this.updater = e || B;
-    }
-    var H = G.prototype = new F();
-    H.constructor = G;
-    C(H, E.prototype);
-    H.isPureReactComponent = true;
-    var I = Array.isArray;
-    var J = Object.prototype.hasOwnProperty;
-    var K = { current: null };
-    var L = { key: true, ref: true, __self: true, __source: true };
-    function M(a, b, e) {
-      var d, c = {}, k = null, h = null;
-      if (null != b) for (d in void 0 !== b.ref && (h = b.ref), void 0 !== b.key && (k = "" + b.key), b) J.call(b, d) && !L.hasOwnProperty(d) && (c[d] = b[d]);
-      var g2 = arguments.length - 2;
-      if (1 === g2) c.children = e;
-      else if (1 < g2) {
-        for (var f = Array(g2), m = 0; m < g2; m++) f[m] = arguments[m + 2];
-        c.children = f;
-      }
-      if (a && a.defaultProps) for (d in g2 = a.defaultProps, g2) void 0 === c[d] && (c[d] = g2[d]);
-      return { $$typeof: l, type: a, key: k, ref: h, props: c, _owner: K.current };
-    }
-    function N(a, b) {
-      return { $$typeof: l, type: a.type, key: b, ref: a.ref, props: a.props, _owner: a._owner };
-    }
-    function O(a) {
-      return "object" === typeof a && null !== a && a.$$typeof === l;
-    }
-    function escape(a) {
-      var b = { "=": "=0", ":": "=2" };
-      return "$" + a.replace(/[=:]/g, function(a2) {
-        return b[a2];
-      });
-    }
-    var P = /\/+/g;
-    function Q(a, b) {
-      return "object" === typeof a && null !== a && null != a.key ? escape("" + a.key) : b.toString(36);
-    }
-    function R(a, b, e, d, c) {
-      var k = typeof a;
-      if ("undefined" === k || "boolean" === k) a = null;
-      var h = false;
-      if (null === a) h = true;
-      else switch (k) {
-        case "string":
-        case "number":
-          h = true;
-          break;
-        case "object":
-          switch (a.$$typeof) {
-            case l:
-            case n:
-              h = true;
-          }
-      }
-      if (h) return h = a, c = c(h), a = "" === d ? "." + Q(h, 0) : d, I(c) ? (e = "", null != a && (e = a.replace(P, "$&/") + "/"), R(c, b, e, "", function(a2) {
-        return a2;
-      })) : null != c && (O(c) && (c = N(c, e + (!c.key || h && h.key === c.key ? "" : ("" + c.key).replace(P, "$&/") + "/") + a)), b.push(c)), 1;
-      h = 0;
-      d = "" === d ? "." : d + ":";
-      if (I(a)) for (var g2 = 0; g2 < a.length; g2++) {
-        k = a[g2];
-        var f = d + Q(k, g2);
-        h += R(k, b, e, f, c);
-      }
-      else if (f = A(a), "function" === typeof f) for (a = f.call(a), g2 = 0; !(k = a.next()).done; ) k = k.value, f = d + Q(k, g2++), h += R(k, b, e, f, c);
-      else if ("object" === k) throw b = String(a), Error("Objects are not valid as a React child (found: " + ("[object Object]" === b ? "object with keys {" + Object.keys(a).join(", ") + "}" : b) + "). If you meant to render a collection of children, use an array instead.");
-      return h;
-    }
-    function S(a, b, e) {
-      if (null == a) return a;
-      var d = [], c = 0;
-      R(a, d, "", "", function(a2) {
-        return b.call(e, a2, c++);
-      });
-      return d;
-    }
-    function T(a) {
-      if (-1 === a._status) {
-        var b = a._result;
-        b = b();
-        b.then(function(b2) {
-          if (0 === a._status || -1 === a._status) a._status = 1, a._result = b2;
-        }, function(b2) {
-          if (0 === a._status || -1 === a._status) a._status = 2, a._result = b2;
-        });
-        -1 === a._status && (a._status = 0, a._result = b);
-      }
-      if (1 === a._status) return a._result.default;
-      throw a._result;
-    }
-    var U = { current: null };
-    var V = { transition: null };
-    var W = { ReactCurrentDispatcher: U, ReactCurrentBatchConfig: V, ReactCurrentOwner: K };
-    function X() {
-      throw Error("act(...) is not supported in production builds of React.");
-    }
-    exports.Children = { map: S, forEach: function(a, b, e) {
-      S(a, function() {
-        b.apply(this, arguments);
-      }, e);
-    }, count: function(a) {
-      var b = 0;
-      S(a, function() {
-        b++;
-      });
-      return b;
-    }, toArray: function(a) {
-      return S(a, function(a2) {
-        return a2;
-      }) || [];
-    }, only: function(a) {
-      if (!O(a)) throw Error("React.Children.only expected to receive a single React element child.");
-      return a;
-    } };
-    exports.Component = E;
-    exports.Fragment = p;
-    exports.Profiler = r;
-    exports.PureComponent = G;
-    exports.StrictMode = q;
-    exports.Suspense = w;
-    exports.__SECRET_INTERNALS_DO_NOT_USE_OR_YOU_WILL_BE_FIRED = W;
-    exports.act = X;
-    exports.cloneElement = function(a, b, e) {
-      if (null === a || void 0 === a) throw Error("React.cloneElement(...): The argument must be a React element, but you passed " + a + ".");
-      var d = C({}, a.props), c = a.key, k = a.ref, h = a._owner;
-      if (null != b) {
-        void 0 !== b.ref && (k = b.ref, h = K.current);
-        void 0 !== b.key && (c = "" + b.key);
-        if (a.type && a.type.defaultProps) var g2 = a.type.defaultProps;
-        for (f in b) J.call(b, f) && !L.hasOwnProperty(f) && (d[f] = void 0 === b[f] && void 0 !== g2 ? g2[f] : b[f]);
-      }
-      var f = arguments.length - 2;
-      if (1 === f) d.children = e;
-      else if (1 < f) {
-        g2 = Array(f);
-        for (var m = 0; m < f; m++) g2[m] = arguments[m + 2];
-        d.children = g2;
-      }
-      return { $$typeof: l, type: a.type, key: c, ref: k, props: d, _owner: h };
-    };
-    exports.createContext = function(a) {
-      a = { $$typeof: u, _currentValue: a, _currentValue2: a, _threadCount: 0, Provider: null, Consumer: null, _defaultValue: null, _globalName: null };
-      a.Provider = { $$typeof: t, _context: a };
-      return a.Consumer = a;
-    };
-    exports.createElement = M;
-    exports.createFactory = function(a) {
-      var b = M.bind(null, a);
-      b.type = a;
-      return b;
-    };
-    exports.createRef = function() {
-      return { current: null };
-    };
-    exports.forwardRef = function(a) {
-      return { $$typeof: v, render: a };
-    };
-    exports.isValidElement = O;
-    exports.lazy = function(a) {
-      return { $$typeof: y, _payload: { _status: -1, _result: a }, _init: T };
-    };
-    exports.memo = function(a, b) {
-      return { $$typeof: x, type: a, compare: void 0 === b ? null : b };
-    };
-    exports.startTransition = function(a) {
-      var b = V.transition;
-      V.transition = {};
-      try {
-        a();
-      } finally {
-        V.transition = b;
-      }
-    };
-    exports.unstable_act = X;
-    exports.useCallback = function(a, b) {
-      return U.current.useCallback(a, b);
-    };
-    exports.useContext = function(a) {
-      return U.current.useContext(a);
-    };
-    exports.useDebugValue = function() {
-    };
-    exports.useDeferredValue = function(a) {
-      return U.current.useDeferredValue(a);
-    };
-    exports.useEffect = function(a, b) {
-      return U.current.useEffect(a, b);
-    };
-    exports.useId = function() {
-      return U.current.useId();
-    };
-    exports.useImperativeHandle = function(a, b, e) {
-      return U.current.useImperativeHandle(a, b, e);
-    };
-    exports.useInsertionEffect = function(a, b) {
-      return U.current.useInsertionEffect(a, b);
-    };
-    exports.useLayoutEffect = function(a, b) {
-      return U.current.useLayoutEffect(a, b);
-    };
-    exports.useMemo = function(a, b) {
-      return U.current.useMemo(a, b);
-    };
-    exports.useReducer = function(a, b, e) {
-      return U.current.useReducer(a, b, e);
-    };
-    exports.useRef = function(a) {
-      return U.current.useRef(a);
-    };
-    exports.useState = function(a) {
-      return U.current.useState(a);
-    };
-    exports.useSyncExternalStore = function(a, b, e) {
-      return U.current.useSyncExternalStore(a, b, e);
-    };
-    exports.useTransition = function() {
-      return U.current.useTransition();
-    };
-    exports.version = "18.3.1";
-  }
-});
-
-// node_modules/react/cjs/react.development.js
-var require_react_development = __commonJS({
-  "node_modules/react/cjs/react.development.js"(exports, module) {
-    "use strict";
-    if (process.env.NODE_ENV !== "production") {
-      (function() {
-        "use strict";
-        if (typeof __REACT_DEVTOOLS_GLOBAL_HOOK__ !== "undefined" && typeof __REACT_DEVTOOLS_GLOBAL_HOOK__.registerInternalModuleStart === "function") {
-          __REACT_DEVTOOLS_GLOBAL_HOOK__.registerInternalModuleStart(new Error());
-        }
-        var ReactVersion = "18.3.1";
-        var REACT_ELEMENT_TYPE = Symbol.for("react.element");
-        var REACT_PORTAL_TYPE = Symbol.for("react.portal");
-        var REACT_FRAGMENT_TYPE = Symbol.for("react.fragment");
-        var REACT_STRICT_MODE_TYPE = Symbol.for("react.strict_mode");
-        var REACT_PROFILER_TYPE = Symbol.for("react.profiler");
-        var REACT_PROVIDER_TYPE = Symbol.for("react.provider");
-        var REACT_CONTEXT_TYPE = Symbol.for("react.context");
-        var REACT_FORWARD_REF_TYPE = Symbol.for("react.forward_ref");
-        var REACT_SUSPENSE_TYPE = Symbol.for("react.suspense");
-        var REACT_SUSPENSE_LIST_TYPE = Symbol.for("react.suspense_list");
-        var REACT_MEMO_TYPE = Symbol.for("react.memo");
-        var REACT_LAZY_TYPE = Symbol.for("react.lazy");
-        var REACT_OFFSCREEN_TYPE = Symbol.for("react.offscreen");
-        var MAYBE_ITERATOR_SYMBOL = Symbol.iterator;
-        var FAUX_ITERATOR_SYMBOL = "@@iterator";
-        function getIteratorFn(maybeIterable) {
-          if (maybeIterable === null || typeof maybeIterable !== "object") {
-            return null;
-          }
-          var maybeIterator = MAYBE_ITERATOR_SYMBOL && maybeIterable[MAYBE_ITERATOR_SYMBOL] || maybeIterable[FAUX_ITERATOR_SYMBOL];
-          if (typeof maybeIterator === "function") {
-            return maybeIterator;
-          }
-          return null;
-        }
-        var ReactCurrentDispatcher = {
-          /**
-           * @internal
-           * @type {ReactComponent}
-           */
-          current: null
-        };
-        var ReactCurrentBatchConfig = {
-          transition: null
-        };
-        var ReactCurrentActQueue = {
-          current: null,
-          // Used to reproduce behavior of `batchedUpdates` in legacy mode.
-          isBatchingLegacy: false,
-          didScheduleLegacyUpdate: false
-        };
-        var ReactCurrentOwner = {
-          /**
-           * @internal
-           * @type {ReactComponent}
-           */
-          current: null
-        };
-        var ReactDebugCurrentFrame = {};
-        var currentExtraStackFrame = null;
-        function setExtraStackFrame(stack) {
-          {
-            currentExtraStackFrame = stack;
-          }
-        }
-        {
-          ReactDebugCurrentFrame.setExtraStackFrame = function(stack) {
-            {
-              currentExtraStackFrame = stack;
-            }
-          };
-          ReactDebugCurrentFrame.getCurrentStack = null;
-          ReactDebugCurrentFrame.getStackAddendum = function() {
-            var stack = "";
-            if (currentExtraStackFrame) {
-              stack += currentExtraStackFrame;
-            }
-            var impl = ReactDebugCurrentFrame.getCurrentStack;
-            if (impl) {
-              stack += impl() || "";
-            }
-            return stack;
-          };
-        }
-        var enableScopeAPI = false;
-        var enableCacheElement = false;
-        var enableTransitionTracing = false;
-        var enableLegacyHidden = false;
-        var enableDebugTracing = false;
-        var ReactSharedInternals = {
-          ReactCurrentDispatcher,
-          ReactCurrentBatchConfig,
-          ReactCurrentOwner
-        };
-        {
-          ReactSharedInternals.ReactDebugCurrentFrame = ReactDebugCurrentFrame;
-          ReactSharedInternals.ReactCurrentActQueue = ReactCurrentActQueue;
-        }
-        function warn(format) {
-          {
-            {
-              for (var _len = arguments.length, args = new Array(_len > 1 ? _len - 1 : 0), _key = 1; _key < _len; _key++) {
-                args[_key - 1] = arguments[_key];
-              }
-              printWarning("warn", format, args);
-            }
-          }
-        }
-        function error(format) {
-          {
-            {
-              for (var _len2 = arguments.length, args = new Array(_len2 > 1 ? _len2 - 1 : 0), _key2 = 1; _key2 < _len2; _key2++) {
-                args[_key2 - 1] = arguments[_key2];
-              }
-              printWarning("error", format, args);
-            }
-          }
-        }
-        function printWarning(level, format, args) {
-          {
-            var ReactDebugCurrentFrame2 = ReactSharedInternals.ReactDebugCurrentFrame;
-            var stack = ReactDebugCurrentFrame2.getStackAddendum();
-            if (stack !== "") {
-              format += "%s";
-              args = args.concat([stack]);
-            }
-            var argsWithFormat = args.map(function(item) {
-              return String(item);
-            });
-            argsWithFormat.unshift("Warning: " + format);
-            Function.prototype.apply.call(console[level], console, argsWithFormat);
-          }
-        }
-        var didWarnStateUpdateForUnmountedComponent = {};
-        function warnNoop(publicInstance, callerName) {
-          {
-            var _constructor = publicInstance.constructor;
-            var componentName = _constructor && (_constructor.displayName || _constructor.name) || "ReactClass";
-            var warningKey = componentName + "." + callerName;
-            if (didWarnStateUpdateForUnmountedComponent[warningKey]) {
-              return;
-            }
-            error("Can't call %s on a component that is not yet mounted. This is a no-op, but it might indicate a bug in your application. Instead, assign to `this.state` directly or define a `state = {};` class property with the desired state in the %s component.", callerName, componentName);
-            didWarnStateUpdateForUnmountedComponent[warningKey] = true;
-          }
-        }
-        var ReactNoopUpdateQueue = {
-          /**
-           * Checks whether or not this composite component is mounted.
-           * @param {ReactClass} publicInstance The instance we want to test.
-           * @return {boolean} True if mounted, false otherwise.
-           * @protected
-           * @final
-           */
-          isMounted: function(publicInstance) {
-            return false;
-          },
-          /**
-           * Forces an update. This should only be invoked when it is known with
-           * certainty that we are **not** in a DOM transaction.
-           *
-           * You may want to call this when you know that some deeper aspect of the
-           * component's state has changed but `setState` was not called.
-           *
-           * This will not invoke `shouldComponentUpdate`, but it will invoke
-           * `componentWillUpdate` and `componentDidUpdate`.
-           *
-           * @param {ReactClass} publicInstance The instance that should rerender.
-           * @param {?function} callback Called after component is updated.
-           * @param {?string} callerName name of the calling function in the public API.
-           * @internal
-           */
-          enqueueForceUpdate: function(publicInstance, callback, callerName) {
-            warnNoop(publicInstance, "forceUpdate");
-          },
-          /**
-           * Replaces all of the state. Always use this or `setState` to mutate state.
-           * You should treat `this.state` as immutable.
-           *
-           * There is no guarantee that `this.state` will be immediately updated, so
-           * accessing `this.state` after calling this method may return the old value.
-           *
-           * @param {ReactClass} publicInstance The instance that should rerender.
-           * @param {object} completeState Next state.
-           * @param {?function} callback Called after component is updated.
-           * @param {?string} callerName name of the calling function in the public API.
-           * @internal
-           */
-          enqueueReplaceState: function(publicInstance, completeState, callback, callerName) {
-            warnNoop(publicInstance, "replaceState");
-          },
-          /**
-           * Sets a subset of the state. This only exists because _pendingState is
-           * internal. This provides a merging strategy that is not available to deep
-           * properties which is confusing. TODO: Expose pendingState or don't use it
-           * during the merge.
-           *
-           * @param {ReactClass} publicInstance The instance that should rerender.
-           * @param {object} partialState Next partial state to be merged with state.
-           * @param {?function} callback Called after component is updated.
-           * @param {?string} Name of the calling function in the public API.
-           * @internal
-           */
-          enqueueSetState: function(publicInstance, partialState, callback, callerName) {
-            warnNoop(publicInstance, "setState");
-          }
-        };
-        var assign = Object.assign;
-        var emptyObject = {};
-        {
-          Object.freeze(emptyObject);
-        }
-        function Component(props, context, updater) {
-          this.props = props;
-          this.context = context;
-          this.refs = emptyObject;
-          this.updater = updater || ReactNoopUpdateQueue;
-        }
-        Component.prototype.isReactComponent = {};
-        Component.prototype.setState = function(partialState, callback) {
-          if (typeof partialState !== "object" && typeof partialState !== "function" && partialState != null) {
-            throw new Error("setState(...): takes an object of state variables to update or a function which returns an object of state variables.");
-          }
-          this.updater.enqueueSetState(this, partialState, callback, "setState");
-        };
-        Component.prototype.forceUpdate = function(callback) {
-          this.updater.enqueueForceUpdate(this, callback, "forceUpdate");
-        };
-        {
-          var deprecatedAPIs = {
-            isMounted: ["isMounted", "Instead, make sure to clean up subscriptions and pending requests in componentWillUnmount to prevent memory leaks."],
-            replaceState: ["replaceState", "Refactor your code to use setState instead (see https://github.com/facebook/react/issues/3236)."]
-          };
-          var defineDeprecationWarning = function(methodName, info) {
-            Object.defineProperty(Component.prototype, methodName, {
-              get: function() {
-                warn("%s(...) is deprecated in plain JavaScript React classes. %s", info[0], info[1]);
-                return void 0;
-              }
-            });
-          };
-          for (var fnName in deprecatedAPIs) {
-            if (deprecatedAPIs.hasOwnProperty(fnName)) {
-              defineDeprecationWarning(fnName, deprecatedAPIs[fnName]);
-            }
-          }
-        }
-        function ComponentDummy() {
-        }
-        ComponentDummy.prototype = Component.prototype;
-        function PureComponent(props, context, updater) {
-          this.props = props;
-          this.context = context;
-          this.refs = emptyObject;
-          this.updater = updater || ReactNoopUpdateQueue;
-        }
-        var pureComponentPrototype = PureComponent.prototype = new ComponentDummy();
-        pureComponentPrototype.constructor = PureComponent;
-        assign(pureComponentPrototype, Component.prototype);
-        pureComponentPrototype.isPureReactComponent = true;
-        function createRef() {
-          var refObject = {
-            current: null
-          };
-          {
-            Object.seal(refObject);
-          }
-          return refObject;
-        }
-        var isArrayImpl = Array.isArray;
-        function isArray(a) {
-          return isArrayImpl(a);
-        }
-        function typeName(value) {
-          {
-            var hasToStringTag = typeof Symbol === "function" && Symbol.toStringTag;
-            var type = hasToStringTag && value[Symbol.toStringTag] || value.constructor.name || "Object";
-            return type;
-          }
-        }
-        function willCoercionThrow(value) {
-          {
-            try {
-              testStringCoercion(value);
-              return false;
-            } catch (e) {
-              return true;
-            }
-          }
-        }
-        function testStringCoercion(value) {
-          return "" + value;
-        }
-        function checkKeyStringCoercion(value) {
-          {
-            if (willCoercionThrow(value)) {
-              error("The provided key is an unsupported type %s. This value must be coerced to a string before before using it here.", typeName(value));
-              return testStringCoercion(value);
-            }
-          }
-        }
-        function getWrappedName(outerType, innerType, wrapperName) {
-          var displayName = outerType.displayName;
-          if (displayName) {
-            return displayName;
-          }
-          var functionName = innerType.displayName || innerType.name || "";
-          return functionName !== "" ? wrapperName + "(" + functionName + ")" : wrapperName;
-        }
-        function getContextName(type) {
-          return type.displayName || "Context";
-        }
-        function getComponentNameFromType(type) {
-          if (type == null) {
-            return null;
-          }
-          {
-            if (typeof type.tag === "number") {
-              error("Received an unexpected object in getComponentNameFromType(). This is likely a bug in React. Please file an issue.");
-            }
-          }
-          if (typeof type === "function") {
-            return type.displayName || type.name || null;
-          }
-          if (typeof type === "string") {
-            return type;
-          }
-          switch (type) {
-            case REACT_FRAGMENT_TYPE:
-              return "Fragment";
-            case REACT_PORTAL_TYPE:
-              return "Portal";
-            case REACT_PROFILER_TYPE:
-              return "Profiler";
-            case REACT_STRICT_MODE_TYPE:
-              return "StrictMode";
-            case REACT_SUSPENSE_TYPE:
-              return "Suspense";
-            case REACT_SUSPENSE_LIST_TYPE:
-              return "SuspenseList";
-          }
-          if (typeof type === "object") {
-            switch (type.$$typeof) {
-              case REACT_CONTEXT_TYPE:
-                var context = type;
-                return getContextName(context) + ".Consumer";
-              case REACT_PROVIDER_TYPE:
-                var provider = type;
-                return getContextName(provider._context) + ".Provider";
-              case REACT_FORWARD_REF_TYPE:
-                return getWrappedName(type, type.render, "ForwardRef");
-              case REACT_MEMO_TYPE:
-                var outerName = type.displayName || null;
-                if (outerName !== null) {
-                  return outerName;
-                }
-                return getComponentNameFromType(type.type) || "Memo";
-              case REACT_LAZY_TYPE: {
-                var lazyComponent = type;
-                var payload = lazyComponent._payload;
-                var init = lazyComponent._init;
-                try {
-                  return getComponentNameFromType(init(payload));
-                } catch (x) {
-                  return null;
-                }
-              }
-            }
-          }
-          return null;
-        }
-        var hasOwnProperty = Object.prototype.hasOwnProperty;
-        var RESERVED_PROPS = {
-          key: true,
-          ref: true,
-          __self: true,
-          __source: true
-        };
-        var specialPropKeyWarningShown, specialPropRefWarningShown, didWarnAboutStringRefs;
-        {
-          didWarnAboutStringRefs = {};
-        }
-        function hasValidRef(config) {
-          {
-            if (hasOwnProperty.call(config, "ref")) {
-              var getter = Object.getOwnPropertyDescriptor(config, "ref").get;
-              if (getter && getter.isReactWarning) {
-                return false;
-              }
-            }
-          }
-          return config.ref !== void 0;
-        }
-        function hasValidKey(config) {
-          {
-            if (hasOwnProperty.call(config, "key")) {
-              var getter = Object.getOwnPropertyDescriptor(config, "key").get;
-              if (getter && getter.isReactWarning) {
-                return false;
-              }
-            }
-          }
-          return config.key !== void 0;
-        }
-        function defineKeyPropWarningGetter(props, displayName) {
-          var warnAboutAccessingKey = function() {
-            {
-              if (!specialPropKeyWarningShown) {
-                specialPropKeyWarningShown = true;
-                error("%s: `key` is not a prop. Trying to access it will result in `undefined` being returned. If you need to access the same value within the child component, you should pass it as a different prop. (https://reactjs.org/link/special-props)", displayName);
-              }
-            }
-          };
-          warnAboutAccessingKey.isReactWarning = true;
-          Object.defineProperty(props, "key", {
-            get: warnAboutAccessingKey,
-            configurable: true
-          });
-        }
-        function defineRefPropWarningGetter(props, displayName) {
-          var warnAboutAccessingRef = function() {
-            {
-              if (!specialPropRefWarningShown) {
-                specialPropRefWarningShown = true;
-                error("%s: `ref` is not a prop. Trying to access it will result in `undefined` being returned. If you need to access the same value within the child component, you should pass it as a different prop. (https://reactjs.org/link/special-props)", displayName);
-              }
-            }
-          };
-          warnAboutAccessingRef.isReactWarning = true;
-          Object.defineProperty(props, "ref", {
-            get: warnAboutAccessingRef,
-            configurable: true
-          });
-        }
-        function warnIfStringRefCannotBeAutoConverted(config) {
-          {
-            if (typeof config.ref === "string" && ReactCurrentOwner.current && config.__self && ReactCurrentOwner.current.stateNode !== config.__self) {
-              var componentName = getComponentNameFromType(ReactCurrentOwner.current.type);
-              if (!didWarnAboutStringRefs[componentName]) {
-                error('Component "%s" contains the string ref "%s". Support for string refs will be removed in a future major release. This case cannot be automatically converted to an arrow function. We ask you to manually fix this case by using useRef() or createRef() instead. Learn more about using refs safely here: https://reactjs.org/link/strict-mode-string-ref', componentName, config.ref);
-                didWarnAboutStringRefs[componentName] = true;
-              }
-            }
-          }
-        }
-        var ReactElement = function(type, key, ref, self, source, owner, props) {
-          var element = {
-            // This tag allows us to uniquely identify this as a React Element
-            $$typeof: REACT_ELEMENT_TYPE,
-            // Built-in properties that belong on the element
-            type,
-            key,
-            ref,
-            props,
-            // Record the component responsible for creating this element.
-            _owner: owner
-          };
-          {
-            element._store = {};
-            Object.defineProperty(element._store, "validated", {
-              configurable: false,
-              enumerable: false,
-              writable: true,
-              value: false
-            });
-            Object.defineProperty(element, "_self", {
-              configurable: false,
-              enumerable: false,
-              writable: false,
-              value: self
-            });
-            Object.defineProperty(element, "_source", {
-              configurable: false,
-              enumerable: false,
-              writable: false,
-              value: source
-            });
-            if (Object.freeze) {
-              Object.freeze(element.props);
-              Object.freeze(element);
-            }
-          }
-          return element;
-        };
-        function createElement(type, config, children) {
-          var propName;
-          var props = {};
-          var key = null;
-          var ref = null;
-          var self = null;
-          var source = null;
-          if (config != null) {
-            if (hasValidRef(config)) {
-              ref = config.ref;
-              {
-                warnIfStringRefCannotBeAutoConverted(config);
-              }
-            }
-            if (hasValidKey(config)) {
-              {
-                checkKeyStringCoercion(config.key);
-              }
-              key = "" + config.key;
-            }
-            self = config.__self === void 0 ? null : config.__self;
-            source = config.__source === void 0 ? null : config.__source;
-            for (propName in config) {
-              if (hasOwnProperty.call(config, propName) && !RESERVED_PROPS.hasOwnProperty(propName)) {
-                props[propName] = config[propName];
-              }
-            }
-          }
-          var childrenLength = arguments.length - 2;
-          if (childrenLength === 1) {
-            props.children = children;
-          } else if (childrenLength > 1) {
-            var childArray = Array(childrenLength);
-            for (var i = 0; i < childrenLength; i++) {
-              childArray[i] = arguments[i + 2];
-            }
-            {
-              if (Object.freeze) {
-                Object.freeze(childArray);
-              }
-            }
-            props.children = childArray;
-          }
-          if (type && type.defaultProps) {
-            var defaultProps = type.defaultProps;
-            for (propName in defaultProps) {
-              if (props[propName] === void 0) {
-                props[propName] = defaultProps[propName];
-              }
-            }
-          }
-          {
-            if (key || ref) {
-              var displayName = typeof type === "function" ? type.displayName || type.name || "Unknown" : type;
-              if (key) {
-                defineKeyPropWarningGetter(props, displayName);
-              }
-              if (ref) {
-                defineRefPropWarningGetter(props, displayName);
-              }
-            }
-          }
-          return ReactElement(type, key, ref, self, source, ReactCurrentOwner.current, props);
-        }
-        function cloneAndReplaceKey(oldElement, newKey) {
-          var newElement = ReactElement(oldElement.type, newKey, oldElement.ref, oldElement._self, oldElement._source, oldElement._owner, oldElement.props);
-          return newElement;
-        }
-        function cloneElement(element, config, children) {
-          if (element === null || element === void 0) {
-            throw new Error("React.cloneElement(...): The argument must be a React element, but you passed " + element + ".");
-          }
-          var propName;
-          var props = assign({}, element.props);
-          var key = element.key;
-          var ref = element.ref;
-          var self = element._self;
-          var source = element._source;
-          var owner = element._owner;
-          if (config != null) {
-            if (hasValidRef(config)) {
-              ref = config.ref;
-              owner = ReactCurrentOwner.current;
-            }
-            if (hasValidKey(config)) {
-              {
-                checkKeyStringCoercion(config.key);
-              }
-              key = "" + config.key;
-            }
-            var defaultProps;
-            if (element.type && element.type.defaultProps) {
-              defaultProps = element.type.defaultProps;
-            }
-            for (propName in config) {
-              if (hasOwnProperty.call(config, propName) && !RESERVED_PROPS.hasOwnProperty(propName)) {
-                if (config[propName] === void 0 && defaultProps !== void 0) {
-                  props[propName] = defaultProps[propName];
-                } else {
-                  props[propName] = config[propName];
-                }
-              }
-            }
-          }
-          var childrenLength = arguments.length - 2;
-          if (childrenLength === 1) {
-            props.children = children;
-          } else if (childrenLength > 1) {
-            var childArray = Array(childrenLength);
-            for (var i = 0; i < childrenLength; i++) {
-              childArray[i] = arguments[i + 2];
-            }
-            props.children = childArray;
-          }
-          return ReactElement(element.type, key, ref, self, source, owner, props);
-        }
-        function isValidElement(object) {
-          return typeof object === "object" && object !== null && object.$$typeof === REACT_ELEMENT_TYPE;
-        }
-        var SEPARATOR = ".";
-        var SUBSEPARATOR = ":";
-        function escape(key) {
-          var escapeRegex = /[=:]/g;
-          var escaperLookup = {
-            "=": "=0",
-            ":": "=2"
-          };
-          var escapedString = key.replace(escapeRegex, function(match) {
-            return escaperLookup[match];
-          });
-          return "$" + escapedString;
-        }
-        var didWarnAboutMaps = false;
-        var userProvidedKeyEscapeRegex = /\/+/g;
-        function escapeUserProvidedKey(text) {
-          return text.replace(userProvidedKeyEscapeRegex, "$&/");
-        }
-        function getElementKey(element, index) {
-          if (typeof element === "object" && element !== null && element.key != null) {
-            {
-              checkKeyStringCoercion(element.key);
-            }
-            return escape("" + element.key);
-          }
-          return index.toString(36);
-        }
-        function mapIntoArray(children, array, escapedPrefix, nameSoFar, callback) {
-          var type = typeof children;
-          if (type === "undefined" || type === "boolean") {
-            children = null;
-          }
-          var invokeCallback = false;
-          if (children === null) {
-            invokeCallback = true;
-          } else {
-            switch (type) {
-              case "string":
-              case "number":
-                invokeCallback = true;
-                break;
-              case "object":
-                switch (children.$$typeof) {
-                  case REACT_ELEMENT_TYPE:
-                  case REACT_PORTAL_TYPE:
-                    invokeCallback = true;
-                }
-            }
-          }
-          if (invokeCallback) {
-            var _child = children;
-            var mappedChild = callback(_child);
-            var childKey = nameSoFar === "" ? SEPARATOR + getElementKey(_child, 0) : nameSoFar;
-            if (isArray(mappedChild)) {
-              var escapedChildKey = "";
-              if (childKey != null) {
-                escapedChildKey = escapeUserProvidedKey(childKey) + "/";
-              }
-              mapIntoArray(mappedChild, array, escapedChildKey, "", function(c) {
-                return c;
-              });
-            } else if (mappedChild != null) {
-              if (isValidElement(mappedChild)) {
-                {
-                  if (mappedChild.key && (!_child || _child.key !== mappedChild.key)) {
-                    checkKeyStringCoercion(mappedChild.key);
-                  }
-                }
-                mappedChild = cloneAndReplaceKey(
-                  mappedChild,
-                  // Keep both the (mapped) and old keys if they differ, just as
-                  // traverseAllChildren used to do for objects as children
-                  escapedPrefix + // $FlowFixMe Flow incorrectly thinks React.Portal doesn't have a key
-                  (mappedChild.key && (!_child || _child.key !== mappedChild.key) ? (
-                    // $FlowFixMe Flow incorrectly thinks existing element's key can be a number
-                    // eslint-disable-next-line react-internal/safe-string-coercion
-                    escapeUserProvidedKey("" + mappedChild.key) + "/"
-                  ) : "") + childKey
-                );
-              }
-              array.push(mappedChild);
-            }
-            return 1;
-          }
-          var child;
-          var nextName;
-          var subtreeCount = 0;
-          var nextNamePrefix = nameSoFar === "" ? SEPARATOR : nameSoFar + SUBSEPARATOR;
-          if (isArray(children)) {
-            for (var i = 0; i < children.length; i++) {
-              child = children[i];
-              nextName = nextNamePrefix + getElementKey(child, i);
-              subtreeCount += mapIntoArray(child, array, escapedPrefix, nextName, callback);
-            }
-          } else {
-            var iteratorFn = getIteratorFn(children);
-            if (typeof iteratorFn === "function") {
-              var iterableChildren = children;
-              {
-                if (iteratorFn === iterableChildren.entries) {
-                  if (!didWarnAboutMaps) {
-                    warn("Using Maps as children is not supported. Use an array of keyed ReactElements instead.");
-                  }
-                  didWarnAboutMaps = true;
-                }
-              }
-              var iterator = iteratorFn.call(iterableChildren);
-              var step;
-              var ii = 0;
-              while (!(step = iterator.next()).done) {
-                child = step.value;
-                nextName = nextNamePrefix + getElementKey(child, ii++);
-                subtreeCount += mapIntoArray(child, array, escapedPrefix, nextName, callback);
-              }
-            } else if (type === "object") {
-              var childrenString = String(children);
-              throw new Error("Objects are not valid as a React child (found: " + (childrenString === "[object Object]" ? "object with keys {" + Object.keys(children).join(", ") + "}" : childrenString) + "). If you meant to render a collection of children, use an array instead.");
-            }
-          }
-          return subtreeCount;
-        }
-        function mapChildren(children, func, context) {
-          if (children == null) {
-            return children;
-          }
-          var result = [];
-          var count = 0;
-          mapIntoArray(children, result, "", "", function(child) {
-            return func.call(context, child, count++);
-          });
-          return result;
-        }
-        function countChildren(children) {
-          var n = 0;
-          mapChildren(children, function() {
-            n++;
-          });
-          return n;
-        }
-        function forEachChildren(children, forEachFunc, forEachContext) {
-          mapChildren(children, function() {
-            forEachFunc.apply(this, arguments);
-          }, forEachContext);
-        }
-        function toArray(children) {
-          return mapChildren(children, function(child) {
-            return child;
-          }) || [];
-        }
-        function onlyChild(children) {
-          if (!isValidElement(children)) {
-            throw new Error("React.Children.only expected to receive a single React element child.");
-          }
-          return children;
-        }
-        function createContext(defaultValue) {
-          var context = {
-            $$typeof: REACT_CONTEXT_TYPE,
-            // As a workaround to support multiple concurrent renderers, we categorize
-            // some renderers as primary and others as secondary. We only expect
-            // there to be two concurrent renderers at most: React Native (primary) and
-            // Fabric (secondary); React DOM (primary) and React ART (secondary).
-            // Secondary renderers store their context values on separate fields.
-            _currentValue: defaultValue,
-            _currentValue2: defaultValue,
-            // Used to track how many concurrent renderers this context currently
-            // supports within in a single renderer. Such as parallel server rendering.
-            _threadCount: 0,
-            // These are circular
-            Provider: null,
-            Consumer: null,
-            // Add these to use same hidden class in VM as ServerContext
-            _defaultValue: null,
-            _globalName: null
-          };
-          context.Provider = {
-            $$typeof: REACT_PROVIDER_TYPE,
-            _context: context
-          };
-          var hasWarnedAboutUsingNestedContextConsumers = false;
-          var hasWarnedAboutUsingConsumerProvider = false;
-          var hasWarnedAboutDisplayNameOnConsumer = false;
-          {
-            var Consumer = {
-              $$typeof: REACT_CONTEXT_TYPE,
-              _context: context
-            };
-            Object.defineProperties(Consumer, {
-              Provider: {
-                get: function() {
-                  if (!hasWarnedAboutUsingConsumerProvider) {
-                    hasWarnedAboutUsingConsumerProvider = true;
-                    error("Rendering <Context.Consumer.Provider> is not supported and will be removed in a future major release. Did you mean to render <Context.Provider> instead?");
-                  }
-                  return context.Provider;
-                },
-                set: function(_Provider) {
-                  context.Provider = _Provider;
-                }
-              },
-              _currentValue: {
-                get: function() {
-                  return context._currentValue;
-                },
-                set: function(_currentValue) {
-                  context._currentValue = _currentValue;
-                }
-              },
-              _currentValue2: {
-                get: function() {
-                  return context._currentValue2;
-                },
-                set: function(_currentValue2) {
-                  context._currentValue2 = _currentValue2;
-                }
-              },
-              _threadCount: {
-                get: function() {
-                  return context._threadCount;
-                },
-                set: function(_threadCount) {
-                  context._threadCount = _threadCount;
-                }
-              },
-              Consumer: {
-                get: function() {
-                  if (!hasWarnedAboutUsingNestedContextConsumers) {
-                    hasWarnedAboutUsingNestedContextConsumers = true;
-                    error("Rendering <Context.Consumer.Consumer> is not supported and will be removed in a future major release. Did you mean to render <Context.Consumer> instead?");
-                  }
-                  return context.Consumer;
-                }
-              },
-              displayName: {
-                get: function() {
-                  return context.displayName;
-                },
-                set: function(displayName) {
-                  if (!hasWarnedAboutDisplayNameOnConsumer) {
-                    warn("Setting `displayName` on Context.Consumer has no effect. You should set it directly on the context with Context.displayName = '%s'.", displayName);
-                    hasWarnedAboutDisplayNameOnConsumer = true;
-                  }
-                }
-              }
-            });
-            context.Consumer = Consumer;
-          }
-          {
-            context._currentRenderer = null;
-            context._currentRenderer2 = null;
-          }
-          return context;
-        }
-        var Uninitialized = -1;
-        var Pending = 0;
-        var Resolved = 1;
-        var Rejected = 2;
-        function lazyInitializer(payload) {
-          if (payload._status === Uninitialized) {
-            var ctor = payload._result;
-            var thenable = ctor();
-            thenable.then(function(moduleObject2) {
-              if (payload._status === Pending || payload._status === Uninitialized) {
-                var resolved = payload;
-                resolved._status = Resolved;
-                resolved._result = moduleObject2;
-              }
-            }, function(error2) {
-              if (payload._status === Pending || payload._status === Uninitialized) {
-                var rejected = payload;
-                rejected._status = Rejected;
-                rejected._result = error2;
-              }
-            });
-            if (payload._status === Uninitialized) {
-              var pending = payload;
-              pending._status = Pending;
-              pending._result = thenable;
-            }
-          }
-          if (payload._status === Resolved) {
-            var moduleObject = payload._result;
-            {
-              if (moduleObject === void 0) {
-                error("lazy: Expected the result of a dynamic import() call. Instead received: %s\n\nYour code should look like: \n  const MyComponent = lazy(() => import('./MyComponent'))\n\nDid you accidentally put curly braces around the import?", moduleObject);
-              }
-            }
-            {
-              if (!("default" in moduleObject)) {
-                error("lazy: Expected the result of a dynamic import() call. Instead received: %s\n\nYour code should look like: \n  const MyComponent = lazy(() => import('./MyComponent'))", moduleObject);
-              }
-            }
-            return moduleObject.default;
-          } else {
-            throw payload._result;
-          }
-        }
-        function lazy(ctor) {
-          var payload = {
-            // We use these fields to store the result.
-            _status: Uninitialized,
-            _result: ctor
-          };
-          var lazyType = {
-            $$typeof: REACT_LAZY_TYPE,
-            _payload: payload,
-            _init: lazyInitializer
-          };
-          {
-            var defaultProps;
-            var propTypes;
-            Object.defineProperties(lazyType, {
-              defaultProps: {
-                configurable: true,
-                get: function() {
-                  return defaultProps;
-                },
-                set: function(newDefaultProps) {
-                  error("React.lazy(...): It is not supported to assign `defaultProps` to a lazy component import. Either specify them where the component is defined, or create a wrapping component around it.");
-                  defaultProps = newDefaultProps;
-                  Object.defineProperty(lazyType, "defaultProps", {
-                    enumerable: true
-                  });
-                }
-              },
-              propTypes: {
-                configurable: true,
-                get: function() {
-                  return propTypes;
-                },
-                set: function(newPropTypes) {
-                  error("React.lazy(...): It is not supported to assign `propTypes` to a lazy component import. Either specify them where the component is defined, or create a wrapping component around it.");
-                  propTypes = newPropTypes;
-                  Object.defineProperty(lazyType, "propTypes", {
-                    enumerable: true
-                  });
-                }
-              }
-            });
-          }
-          return lazyType;
-        }
-        function forwardRef(render) {
-          {
-            if (render != null && render.$$typeof === REACT_MEMO_TYPE) {
-              error("forwardRef requires a render function but received a `memo` component. Instead of forwardRef(memo(...)), use memo(forwardRef(...)).");
-            } else if (typeof render !== "function") {
-              error("forwardRef requires a render function but was given %s.", render === null ? "null" : typeof render);
-            } else {
-              if (render.length !== 0 && render.length !== 2) {
-                error("forwardRef render functions accept exactly two parameters: props and ref. %s", render.length === 1 ? "Did you forget to use the ref parameter?" : "Any additional parameter will be undefined.");
-              }
-            }
-            if (render != null) {
-              if (render.defaultProps != null || render.propTypes != null) {
-                error("forwardRef render functions do not support propTypes or defaultProps. Did you accidentally pass a React component?");
-              }
-            }
-          }
-          var elementType = {
-            $$typeof: REACT_FORWARD_REF_TYPE,
-            render
-          };
-          {
-            var ownName;
-            Object.defineProperty(elementType, "displayName", {
-              enumerable: false,
-              configurable: true,
-              get: function() {
-                return ownName;
-              },
-              set: function(name) {
-                ownName = name;
-                if (!render.name && !render.displayName) {
-                  render.displayName = name;
-                }
-              }
-            });
-          }
-          return elementType;
-        }
-        var REACT_MODULE_REFERENCE;
-        {
-          REACT_MODULE_REFERENCE = Symbol.for("react.module.reference");
-        }
-        function isValidElementType(type) {
-          if (typeof type === "string" || typeof type === "function") {
-            return true;
-          }
-          if (type === REACT_FRAGMENT_TYPE || type === REACT_PROFILER_TYPE || enableDebugTracing || type === REACT_STRICT_MODE_TYPE || type === REACT_SUSPENSE_TYPE || type === REACT_SUSPENSE_LIST_TYPE || enableLegacyHidden || type === REACT_OFFSCREEN_TYPE || enableScopeAPI || enableCacheElement || enableTransitionTracing) {
-            return true;
-          }
-          if (typeof type === "object" && type !== null) {
-            if (type.$$typeof === REACT_LAZY_TYPE || type.$$typeof === REACT_MEMO_TYPE || type.$$typeof === REACT_PROVIDER_TYPE || type.$$typeof === REACT_CONTEXT_TYPE || type.$$typeof === REACT_FORWARD_REF_TYPE || // This needs to include all possible module reference object
-            // types supported by any Flight configuration anywhere since
-            // we don't know which Flight build this will end up being used
-            // with.
-            type.$$typeof === REACT_MODULE_REFERENCE || type.getModuleId !== void 0) {
-              return true;
-            }
-          }
-          return false;
-        }
-        function memo(type, compare) {
-          {
-            if (!isValidElementType(type)) {
-              error("memo: The first argument must be a component. Instead received: %s", type === null ? "null" : typeof type);
-            }
-          }
-          var elementType = {
-            $$typeof: REACT_MEMO_TYPE,
-            type,
-            compare: compare === void 0 ? null : compare
-          };
-          {
-            var ownName;
-            Object.defineProperty(elementType, "displayName", {
-              enumerable: false,
-              configurable: true,
-              get: function() {
-                return ownName;
-              },
-              set: function(name) {
-                ownName = name;
-                if (!type.name && !type.displayName) {
-                  type.displayName = name;
-                }
-              }
-            });
-          }
-          return elementType;
-        }
-        function resolveDispatcher() {
-          var dispatcher = ReactCurrentDispatcher.current;
-          {
-            if (dispatcher === null) {
-              error("Invalid hook call. Hooks can only be called inside of the body of a function component. This could happen for one of the following reasons:\n1. You might have mismatching versions of React and the renderer (such as React DOM)\n2. You might be breaking the Rules of Hooks\n3. You might have more than one copy of React in the same app\nSee https://reactjs.org/link/invalid-hook-call for tips about how to debug and fix this problem.");
-            }
-          }
-          return dispatcher;
-        }
-        function useContext(Context) {
-          var dispatcher = resolveDispatcher();
-          {
-            if (Context._context !== void 0) {
-              var realContext = Context._context;
-              if (realContext.Consumer === Context) {
-                error("Calling useContext(Context.Consumer) is not supported, may cause bugs, and will be removed in a future major release. Did you mean to call useContext(Context) instead?");
-              } else if (realContext.Provider === Context) {
-                error("Calling useContext(Context.Provider) is not supported. Did you mean to call useContext(Context) instead?");
-              }
-            }
-          }
-          return dispatcher.useContext(Context);
-        }
-        function useState2(initialState) {
-          var dispatcher = resolveDispatcher();
-          return dispatcher.useState(initialState);
-        }
-        function useReducer(reducer, initialArg, init) {
-          var dispatcher = resolveDispatcher();
-          return dispatcher.useReducer(reducer, initialArg, init);
-        }
-        function useRef(initialValue) {
-          var dispatcher = resolveDispatcher();
-          return dispatcher.useRef(initialValue);
-        }
-        function useEffect2(create, deps) {
-          var dispatcher = resolveDispatcher();
-          return dispatcher.useEffect(create, deps);
-        }
-        function useInsertionEffect(create, deps) {
-          var dispatcher = resolveDispatcher();
-          return dispatcher.useInsertionEffect(create, deps);
-        }
-        function useLayoutEffect(create, deps) {
-          var dispatcher = resolveDispatcher();
-          return dispatcher.useLayoutEffect(create, deps);
-        }
-        function useCallback2(callback, deps) {
-          var dispatcher = resolveDispatcher();
-          return dispatcher.useCallback(callback, deps);
-        }
-        function useMemo(create, deps) {
-          var dispatcher = resolveDispatcher();
-          return dispatcher.useMemo(create, deps);
-        }
-        function useImperativeHandle(ref, create, deps) {
-          var dispatcher = resolveDispatcher();
-          return dispatcher.useImperativeHandle(ref, create, deps);
-        }
-        function useDebugValue(value, formatterFn) {
-          {
-            var dispatcher = resolveDispatcher();
-            return dispatcher.useDebugValue(value, formatterFn);
-          }
-        }
-        function useTransition() {
-          var dispatcher = resolveDispatcher();
-          return dispatcher.useTransition();
-        }
-        function useDeferredValue(value) {
-          var dispatcher = resolveDispatcher();
-          return dispatcher.useDeferredValue(value);
-        }
-        function useId() {
-          var dispatcher = resolveDispatcher();
-          return dispatcher.useId();
-        }
-        function useSyncExternalStore(subscribe, getSnapshot, getServerSnapshot) {
-          var dispatcher = resolveDispatcher();
-          return dispatcher.useSyncExternalStore(subscribe, getSnapshot, getServerSnapshot);
-        }
-        var disabledDepth = 0;
-        var prevLog;
-        var prevInfo;
-        var prevWarn;
-        var prevError;
-        var prevGroup;
-        var prevGroupCollapsed;
-        var prevGroupEnd;
-        function disabledLog() {
-        }
-        disabledLog.__reactDisabledLog = true;
-        function disableLogs() {
-          {
-            if (disabledDepth === 0) {
-              prevLog = console.log;
-              prevInfo = console.info;
-              prevWarn = console.warn;
-              prevError = console.error;
-              prevGroup = console.group;
-              prevGroupCollapsed = console.groupCollapsed;
-              prevGroupEnd = console.groupEnd;
-              var props = {
-                configurable: true,
-                enumerable: true,
-                value: disabledLog,
-                writable: true
-              };
-              Object.defineProperties(console, {
-                info: props,
-                log: props,
-                warn: props,
-                error: props,
-                group: props,
-                groupCollapsed: props,
-                groupEnd: props
-              });
-            }
-            disabledDepth++;
-          }
-        }
-        function reenableLogs() {
-          {
-            disabledDepth--;
-            if (disabledDepth === 0) {
-              var props = {
-                configurable: true,
-                enumerable: true,
-                writable: true
-              };
-              Object.defineProperties(console, {
-                log: assign({}, props, {
-                  value: prevLog
-                }),
-                info: assign({}, props, {
-                  value: prevInfo
-                }),
-                warn: assign({}, props, {
-                  value: prevWarn
-                }),
-                error: assign({}, props, {
-                  value: prevError
-                }),
-                group: assign({}, props, {
-                  value: prevGroup
-                }),
-                groupCollapsed: assign({}, props, {
-                  value: prevGroupCollapsed
-                }),
-                groupEnd: assign({}, props, {
-                  value: prevGroupEnd
-                })
-              });
-            }
-            if (disabledDepth < 0) {
-              error("disabledDepth fell below zero. This is a bug in React. Please file an issue.");
-            }
-          }
-        }
-        var ReactCurrentDispatcher$1 = ReactSharedInternals.ReactCurrentDispatcher;
-        var prefix;
-        function describeBuiltInComponentFrame(name, source, ownerFn) {
-          {
-            if (prefix === void 0) {
-              try {
-                throw Error();
-              } catch (x) {
-                var match = x.stack.trim().match(/\n( *(at )?)/);
-                prefix = match && match[1] || "";
-              }
-            }
-            return "\n" + prefix + name;
-          }
-        }
-        var reentry = false;
-        var componentFrameCache;
-        {
-          var PossiblyWeakMap = typeof WeakMap === "function" ? WeakMap : Map;
-          componentFrameCache = new PossiblyWeakMap();
-        }
-        function describeNativeComponentFrame(fn, construct) {
-          if (!fn || reentry) {
-            return "";
-          }
-          {
-            var frame = componentFrameCache.get(fn);
-            if (frame !== void 0) {
-              return frame;
-            }
-          }
-          var control;
-          reentry = true;
-          var previousPrepareStackTrace = Error.prepareStackTrace;
-          Error.prepareStackTrace = void 0;
-          var previousDispatcher;
-          {
-            previousDispatcher = ReactCurrentDispatcher$1.current;
-            ReactCurrentDispatcher$1.current = null;
-            disableLogs();
-          }
-          try {
-            if (construct) {
-              var Fake = function() {
-                throw Error();
-              };
-              Object.defineProperty(Fake.prototype, "props", {
-                set: function() {
-                  throw Error();
-                }
-              });
-              if (typeof Reflect === "object" && Reflect.construct) {
-                try {
-                  Reflect.construct(Fake, []);
-                } catch (x) {
-                  control = x;
-                }
-                Reflect.construct(fn, [], Fake);
-              } else {
-                try {
-                  Fake.call();
-                } catch (x) {
-                  control = x;
-                }
-                fn.call(Fake.prototype);
-              }
-            } else {
-              try {
-                throw Error();
-              } catch (x) {
-                control = x;
-              }
-              fn();
-            }
-          } catch (sample) {
-            if (sample && control && typeof sample.stack === "string") {
-              var sampleLines = sample.stack.split("\n");
-              var controlLines = control.stack.split("\n");
-              var s = sampleLines.length - 1;
-              var c = controlLines.length - 1;
-              while (s >= 1 && c >= 0 && sampleLines[s] !== controlLines[c]) {
-                c--;
-              }
-              for (; s >= 1 && c >= 0; s--, c--) {
-                if (sampleLines[s] !== controlLines[c]) {
-                  if (s !== 1 || c !== 1) {
-                    do {
-                      s--;
-                      c--;
-                      if (c < 0 || sampleLines[s] !== controlLines[c]) {
-                        var _frame = "\n" + sampleLines[s].replace(" at new ", " at ");
-                        if (fn.displayName && _frame.includes("<anonymous>")) {
-                          _frame = _frame.replace("<anonymous>", fn.displayName);
-                        }
-                        {
-                          if (typeof fn === "function") {
-                            componentFrameCache.set(fn, _frame);
-                          }
-                        }
-                        return _frame;
-                      }
-                    } while (s >= 1 && c >= 0);
-                  }
-                  break;
-                }
-              }
-            }
-          } finally {
-            reentry = false;
-            {
-              ReactCurrentDispatcher$1.current = previousDispatcher;
-              reenableLogs();
-            }
-            Error.prepareStackTrace = previousPrepareStackTrace;
-          }
-          var name = fn ? fn.displayName || fn.name : "";
-          var syntheticFrame = name ? describeBuiltInComponentFrame(name) : "";
-          {
-            if (typeof fn === "function") {
-              componentFrameCache.set(fn, syntheticFrame);
-            }
-          }
-          return syntheticFrame;
-        }
-        function describeFunctionComponentFrame(fn, source, ownerFn) {
-          {
-            return describeNativeComponentFrame(fn, false);
-          }
-        }
-        function shouldConstruct(Component2) {
-          var prototype = Component2.prototype;
-          return !!(prototype && prototype.isReactComponent);
-        }
-        function describeUnknownElementTypeFrameInDEV(type, source, ownerFn) {
-          if (type == null) {
-            return "";
-          }
-          if (typeof type === "function") {
-            {
-              return describeNativeComponentFrame(type, shouldConstruct(type));
-            }
-          }
-          if (typeof type === "string") {
-            return describeBuiltInComponentFrame(type);
-          }
-          switch (type) {
-            case REACT_SUSPENSE_TYPE:
-              return describeBuiltInComponentFrame("Suspense");
-            case REACT_SUSPENSE_LIST_TYPE:
-              return describeBuiltInComponentFrame("SuspenseList");
-          }
-          if (typeof type === "object") {
-            switch (type.$$typeof) {
-              case REACT_FORWARD_REF_TYPE:
-                return describeFunctionComponentFrame(type.render);
-              case REACT_MEMO_TYPE:
-                return describeUnknownElementTypeFrameInDEV(type.type, source, ownerFn);
-              case REACT_LAZY_TYPE: {
-                var lazyComponent = type;
-                var payload = lazyComponent._payload;
-                var init = lazyComponent._init;
-                try {
-                  return describeUnknownElementTypeFrameInDEV(init(payload), source, ownerFn);
-                } catch (x) {
-                }
-              }
-            }
-          }
-          return "";
-        }
-        var loggedTypeFailures = {};
-        var ReactDebugCurrentFrame$1 = ReactSharedInternals.ReactDebugCurrentFrame;
-        function setCurrentlyValidatingElement(element) {
-          {
-            if (element) {
-              var owner = element._owner;
-              var stack = describeUnknownElementTypeFrameInDEV(element.type, element._source, owner ? owner.type : null);
-              ReactDebugCurrentFrame$1.setExtraStackFrame(stack);
-            } else {
-              ReactDebugCurrentFrame$1.setExtraStackFrame(null);
-            }
-          }
-        }
-        function checkPropTypes(typeSpecs, values, location, componentName, element) {
-          {
-            var has = Function.call.bind(hasOwnProperty);
-            for (var typeSpecName in typeSpecs) {
-              if (has(typeSpecs, typeSpecName)) {
-                var error$1 = void 0;
-                try {
-                  if (typeof typeSpecs[typeSpecName] !== "function") {
-                    var err = Error((componentName || "React class") + ": " + location + " type `" + typeSpecName + "` is invalid; it must be a function, usually from the `prop-types` package, but received `" + typeof typeSpecs[typeSpecName] + "`.This often happens because of typos such as `PropTypes.function` instead of `PropTypes.func`.");
-                    err.name = "Invariant Violation";
-                    throw err;
-                  }
-                  error$1 = typeSpecs[typeSpecName](values, typeSpecName, componentName, location, null, "SECRET_DO_NOT_PASS_THIS_OR_YOU_WILL_BE_FIRED");
-                } catch (ex) {
-                  error$1 = ex;
-                }
-                if (error$1 && !(error$1 instanceof Error)) {
-                  setCurrentlyValidatingElement(element);
-                  error("%s: type specification of %s `%s` is invalid; the type checker function must return `null` or an `Error` but returned a %s. You may have forgotten to pass an argument to the type checker creator (arrayOf, instanceOf, objectOf, oneOf, oneOfType, and shape all require an argument).", componentName || "React class", location, typeSpecName, typeof error$1);
-                  setCurrentlyValidatingElement(null);
-                }
-                if (error$1 instanceof Error && !(error$1.message in loggedTypeFailures)) {
-                  loggedTypeFailures[error$1.message] = true;
-                  setCurrentlyValidatingElement(element);
-                  error("Failed %s type: %s", location, error$1.message);
-                  setCurrentlyValidatingElement(null);
-                }
-              }
-            }
-          }
-        }
-        function setCurrentlyValidatingElement$1(element) {
-          {
-            if (element) {
-              var owner = element._owner;
-              var stack = describeUnknownElementTypeFrameInDEV(element.type, element._source, owner ? owner.type : null);
-              setExtraStackFrame(stack);
-            } else {
-              setExtraStackFrame(null);
-            }
-          }
-        }
-        var propTypesMisspellWarningShown;
-        {
-          propTypesMisspellWarningShown = false;
-        }
-        function getDeclarationErrorAddendum() {
-          if (ReactCurrentOwner.current) {
-            var name = getComponentNameFromType(ReactCurrentOwner.current.type);
-            if (name) {
-              return "\n\nCheck the render method of `" + name + "`.";
-            }
-          }
-          return "";
-        }
-        function getSourceInfoErrorAddendum(source) {
-          if (source !== void 0) {
-            var fileName = source.fileName.replace(/^.*[\\\/]/, "");
-            var lineNumber = source.lineNumber;
-            return "\n\nCheck your code at " + fileName + ":" + lineNumber + ".";
-          }
-          return "";
-        }
-        function getSourceInfoErrorAddendumForProps(elementProps) {
-          if (elementProps !== null && elementProps !== void 0) {
-            return getSourceInfoErrorAddendum(elementProps.__source);
-          }
-          return "";
-        }
-        var ownerHasKeyUseWarning = {};
-        function getCurrentComponentErrorInfo(parentType) {
-          var info = getDeclarationErrorAddendum();
-          if (!info) {
-            var parentName = typeof parentType === "string" ? parentType : parentType.displayName || parentType.name;
-            if (parentName) {
-              info = "\n\nCheck the top-level render call using <" + parentName + ">.";
-            }
-          }
-          return info;
-        }
-        function validateExplicitKey(element, parentType) {
-          if (!element._store || element._store.validated || element.key != null) {
-            return;
-          }
-          element._store.validated = true;
-          var currentComponentErrorInfo = getCurrentComponentErrorInfo(parentType);
-          if (ownerHasKeyUseWarning[currentComponentErrorInfo]) {
-            return;
-          }
-          ownerHasKeyUseWarning[currentComponentErrorInfo] = true;
-          var childOwner = "";
-          if (element && element._owner && element._owner !== ReactCurrentOwner.current) {
-            childOwner = " It was passed a child from " + getComponentNameFromType(element._owner.type) + ".";
-          }
-          {
-            setCurrentlyValidatingElement$1(element);
-            error('Each child in a list should have a unique "key" prop.%s%s See https://reactjs.org/link/warning-keys for more information.', currentComponentErrorInfo, childOwner);
-            setCurrentlyValidatingElement$1(null);
-          }
-        }
-        function validateChildKeys(node, parentType) {
-          if (typeof node !== "object") {
-            return;
-          }
-          if (isArray(node)) {
-            for (var i = 0; i < node.length; i++) {
-              var child = node[i];
-              if (isValidElement(child)) {
-                validateExplicitKey(child, parentType);
-              }
-            }
-          } else if (isValidElement(node)) {
-            if (node._store) {
-              node._store.validated = true;
-            }
-          } else if (node) {
-            var iteratorFn = getIteratorFn(node);
-            if (typeof iteratorFn === "function") {
-              if (iteratorFn !== node.entries) {
-                var iterator = iteratorFn.call(node);
-                var step;
-                while (!(step = iterator.next()).done) {
-                  if (isValidElement(step.value)) {
-                    validateExplicitKey(step.value, parentType);
-                  }
-                }
-              }
-            }
-          }
-        }
-        function validatePropTypes(element) {
-          {
-            var type = element.type;
-            if (type === null || type === void 0 || typeof type === "string") {
-              return;
-            }
-            var propTypes;
-            if (typeof type === "function") {
-              propTypes = type.propTypes;
-            } else if (typeof type === "object" && (type.$$typeof === REACT_FORWARD_REF_TYPE || // Note: Memo only checks outer props here.
-            // Inner props are checked in the reconciler.
-            type.$$typeof === REACT_MEMO_TYPE)) {
-              propTypes = type.propTypes;
-            } else {
-              return;
-            }
-            if (propTypes) {
-              var name = getComponentNameFromType(type);
-              checkPropTypes(propTypes, element.props, "prop", name, element);
-            } else if (type.PropTypes !== void 0 && !propTypesMisspellWarningShown) {
-              propTypesMisspellWarningShown = true;
-              var _name = getComponentNameFromType(type);
-              error("Component %s declared `PropTypes` instead of `propTypes`. Did you misspell the property assignment?", _name || "Unknown");
-            }
-            if (typeof type.getDefaultProps === "function" && !type.getDefaultProps.isReactClassApproved) {
-              error("getDefaultProps is only used on classic React.createClass definitions. Use a static property named `defaultProps` instead.");
-            }
-          }
-        }
-        function validateFragmentProps(fragment) {
-          {
-            var keys = Object.keys(fragment.props);
-            for (var i = 0; i < keys.length; i++) {
-              var key = keys[i];
-              if (key !== "children" && key !== "key") {
-                setCurrentlyValidatingElement$1(fragment);
-                error("Invalid prop `%s` supplied to `React.Fragment`. React.Fragment can only have `key` and `children` props.", key);
-                setCurrentlyValidatingElement$1(null);
-                break;
-              }
-            }
-            if (fragment.ref !== null) {
-              setCurrentlyValidatingElement$1(fragment);
-              error("Invalid attribute `ref` supplied to `React.Fragment`.");
-              setCurrentlyValidatingElement$1(null);
-            }
-          }
-        }
-        function createElementWithValidation(type, props, children) {
-          var validType = isValidElementType(type);
-          if (!validType) {
-            var info = "";
-            if (type === void 0 || typeof type === "object" && type !== null && Object.keys(type).length === 0) {
-              info += " You likely forgot to export your component from the file it's defined in, or you might have mixed up default and named imports.";
-            }
-            var sourceInfo = getSourceInfoErrorAddendumForProps(props);
-            if (sourceInfo) {
-              info += sourceInfo;
-            } else {
-              info += getDeclarationErrorAddendum();
-            }
-            var typeString;
-            if (type === null) {
-              typeString = "null";
-            } else if (isArray(type)) {
-              typeString = "array";
-            } else if (type !== void 0 && type.$$typeof === REACT_ELEMENT_TYPE) {
-              typeString = "<" + (getComponentNameFromType(type.type) || "Unknown") + " />";
-              info = " Did you accidentally export a JSX literal instead of a component?";
-            } else {
-              typeString = typeof type;
-            }
-            {
-              error("React.createElement: type is invalid -- expected a string (for built-in components) or a class/function (for composite components) but got: %s.%s", typeString, info);
-            }
-          }
-          var element = createElement.apply(this, arguments);
-          if (element == null) {
-            return element;
-          }
-          if (validType) {
-            for (var i = 2; i < arguments.length; i++) {
-              validateChildKeys(arguments[i], type);
-            }
-          }
-          if (type === REACT_FRAGMENT_TYPE) {
-            validateFragmentProps(element);
-          } else {
-            validatePropTypes(element);
-          }
-          return element;
-        }
-        var didWarnAboutDeprecatedCreateFactory = false;
-        function createFactoryWithValidation(type) {
-          var validatedFactory = createElementWithValidation.bind(null, type);
-          validatedFactory.type = type;
-          {
-            if (!didWarnAboutDeprecatedCreateFactory) {
-              didWarnAboutDeprecatedCreateFactory = true;
-              warn("React.createFactory() is deprecated and will be removed in a future major release. Consider using JSX or use React.createElement() directly instead.");
-            }
-            Object.defineProperty(validatedFactory, "type", {
-              enumerable: false,
-              get: function() {
-                warn("Factory.type is deprecated. Access the class directly before passing it to createFactory.");
-                Object.defineProperty(this, "type", {
-                  value: type
-                });
-                return type;
-              }
-            });
-          }
-          return validatedFactory;
-        }
-        function cloneElementWithValidation(element, props, children) {
-          var newElement = cloneElement.apply(this, arguments);
-          for (var i = 2; i < arguments.length; i++) {
-            validateChildKeys(arguments[i], newElement.type);
-          }
-          validatePropTypes(newElement);
-          return newElement;
-        }
-        function startTransition(scope, options) {
-          var prevTransition = ReactCurrentBatchConfig.transition;
-          ReactCurrentBatchConfig.transition = {};
-          var currentTransition = ReactCurrentBatchConfig.transition;
-          {
-            ReactCurrentBatchConfig.transition._updatedFibers = /* @__PURE__ */ new Set();
-          }
-          try {
-            scope();
-          } finally {
-            ReactCurrentBatchConfig.transition = prevTransition;
-            {
-              if (prevTransition === null && currentTransition._updatedFibers) {
-                var updatedFibersCount = currentTransition._updatedFibers.size;
-                if (updatedFibersCount > 10) {
-                  warn("Detected a large number of updates inside startTransition. If this is due to a subscription please re-write it to use React provided hooks. Otherwise concurrent mode guarantees are off the table.");
-                }
-                currentTransition._updatedFibers.clear();
-              }
-            }
-          }
-        }
-        var didWarnAboutMessageChannel = false;
-        var enqueueTaskImpl = null;
-        function enqueueTask(task) {
-          if (enqueueTaskImpl === null) {
-            try {
-              var requireString = ("require" + Math.random()).slice(0, 7);
-              var nodeRequire = module && module[requireString];
-              enqueueTaskImpl = nodeRequire.call(module, "timers").setImmediate;
-            } catch (_err) {
-              enqueueTaskImpl = function(callback) {
-                {
-                  if (didWarnAboutMessageChannel === false) {
-                    didWarnAboutMessageChannel = true;
-                    if (typeof MessageChannel === "undefined") {
-                      error("This browser does not have a MessageChannel implementation, so enqueuing tasks via await act(async () => ...) will fail. Please file an issue at https://github.com/facebook/react/issues if you encounter this warning.");
-                    }
-                  }
-                }
-                var channel = new MessageChannel();
-                channel.port1.onmessage = callback;
-                channel.port2.postMessage(void 0);
-              };
-            }
-          }
-          return enqueueTaskImpl(task);
-        }
-        var actScopeDepth = 0;
-        var didWarnNoAwaitAct = false;
-        function act(callback) {
-          {
-            var prevActScopeDepth = actScopeDepth;
-            actScopeDepth++;
-            if (ReactCurrentActQueue.current === null) {
-              ReactCurrentActQueue.current = [];
-            }
-            var prevIsBatchingLegacy = ReactCurrentActQueue.isBatchingLegacy;
-            var result;
-            try {
-              ReactCurrentActQueue.isBatchingLegacy = true;
-              result = callback();
-              if (!prevIsBatchingLegacy && ReactCurrentActQueue.didScheduleLegacyUpdate) {
-                var queue = ReactCurrentActQueue.current;
-                if (queue !== null) {
-                  ReactCurrentActQueue.didScheduleLegacyUpdate = false;
-                  flushActQueue(queue);
-                }
-              }
-            } catch (error2) {
-              popActScope(prevActScopeDepth);
-              throw error2;
-            } finally {
-              ReactCurrentActQueue.isBatchingLegacy = prevIsBatchingLegacy;
-            }
-            if (result !== null && typeof result === "object" && typeof result.then === "function") {
-              var thenableResult = result;
-              var wasAwaited = false;
-              var thenable = {
-                then: function(resolve2, reject) {
-                  wasAwaited = true;
-                  thenableResult.then(function(returnValue2) {
-                    popActScope(prevActScopeDepth);
-                    if (actScopeDepth === 0) {
-                      recursivelyFlushAsyncActWork(returnValue2, resolve2, reject);
-                    } else {
-                      resolve2(returnValue2);
-                    }
-                  }, function(error2) {
-                    popActScope(prevActScopeDepth);
-                    reject(error2);
-                  });
-                }
-              };
-              {
-                if (!didWarnNoAwaitAct && typeof Promise !== "undefined") {
-                  Promise.resolve().then(function() {
-                  }).then(function() {
-                    if (!wasAwaited) {
-                      didWarnNoAwaitAct = true;
-                      error("You called act(async () => ...) without await. This could lead to unexpected testing behaviour, interleaving multiple act calls and mixing their scopes. You should - await act(async () => ...);");
-                    }
-                  });
-                }
-              }
-              return thenable;
-            } else {
-              var returnValue = result;
-              popActScope(prevActScopeDepth);
-              if (actScopeDepth === 0) {
-                var _queue = ReactCurrentActQueue.current;
-                if (_queue !== null) {
-                  flushActQueue(_queue);
-                  ReactCurrentActQueue.current = null;
-                }
-                var _thenable = {
-                  then: function(resolve2, reject) {
-                    if (ReactCurrentActQueue.current === null) {
-                      ReactCurrentActQueue.current = [];
-                      recursivelyFlushAsyncActWork(returnValue, resolve2, reject);
-                    } else {
-                      resolve2(returnValue);
-                    }
-                  }
-                };
-                return _thenable;
-              } else {
-                var _thenable2 = {
-                  then: function(resolve2, reject) {
-                    resolve2(returnValue);
-                  }
-                };
-                return _thenable2;
-              }
-            }
-          }
-        }
-        function popActScope(prevActScopeDepth) {
-          {
-            if (prevActScopeDepth !== actScopeDepth - 1) {
-              error("You seem to have overlapping act() calls, this is not supported. Be sure to await previous act() calls before making a new one. ");
-            }
-            actScopeDepth = prevActScopeDepth;
-          }
-        }
-        function recursivelyFlushAsyncActWork(returnValue, resolve2, reject) {
-          {
-            var queue = ReactCurrentActQueue.current;
-            if (queue !== null) {
-              try {
-                flushActQueue(queue);
-                enqueueTask(function() {
-                  if (queue.length === 0) {
-                    ReactCurrentActQueue.current = null;
-                    resolve2(returnValue);
-                  } else {
-                    recursivelyFlushAsyncActWork(returnValue, resolve2, reject);
-                  }
-                });
-              } catch (error2) {
-                reject(error2);
-              }
-            } else {
-              resolve2(returnValue);
-            }
-          }
-        }
-        var isFlushing = false;
-        function flushActQueue(queue) {
-          {
-            if (!isFlushing) {
-              isFlushing = true;
-              var i = 0;
-              try {
-                for (; i < queue.length; i++) {
-                  var callback = queue[i];
-                  do {
-                    callback = callback(true);
-                  } while (callback !== null);
-                }
-                queue.length = 0;
-              } catch (error2) {
-                queue = queue.slice(i + 1);
-                throw error2;
-              } finally {
-                isFlushing = false;
-              }
-            }
-          }
-        }
-        var createElement$1 = createElementWithValidation;
-        var cloneElement$1 = cloneElementWithValidation;
-        var createFactory = createFactoryWithValidation;
-        var Children = {
-          map: mapChildren,
-          forEach: forEachChildren,
-          count: countChildren,
-          toArray,
-          only: onlyChild
-        };
-        exports.Children = Children;
-        exports.Component = Component;
-        exports.Fragment = REACT_FRAGMENT_TYPE;
-        exports.Profiler = REACT_PROFILER_TYPE;
-        exports.PureComponent = PureComponent;
-        exports.StrictMode = REACT_STRICT_MODE_TYPE;
-        exports.Suspense = REACT_SUSPENSE_TYPE;
-        exports.__SECRET_INTERNALS_DO_NOT_USE_OR_YOU_WILL_BE_FIRED = ReactSharedInternals;
-        exports.act = act;
-        exports.cloneElement = cloneElement$1;
-        exports.createContext = createContext;
-        exports.createElement = createElement$1;
-        exports.createFactory = createFactory;
-        exports.createRef = createRef;
-        exports.forwardRef = forwardRef;
-        exports.isValidElement = isValidElement;
-        exports.lazy = lazy;
-        exports.memo = memo;
-        exports.startTransition = startTransition;
-        exports.unstable_act = act;
-        exports.useCallback = useCallback2;
-        exports.useContext = useContext;
-        exports.useDebugValue = useDebugValue;
-        exports.useDeferredValue = useDeferredValue;
-        exports.useEffect = useEffect2;
-        exports.useId = useId;
-        exports.useImperativeHandle = useImperativeHandle;
-        exports.useInsertionEffect = useInsertionEffect;
-        exports.useLayoutEffect = useLayoutEffect;
-        exports.useMemo = useMemo;
-        exports.useReducer = useReducer;
-        exports.useRef = useRef;
-        exports.useState = useState2;
-        exports.useSyncExternalStore = useSyncExternalStore;
-        exports.useTransition = useTransition;
-        exports.version = ReactVersion;
-        if (typeof __REACT_DEVTOOLS_GLOBAL_HOOK__ !== "undefined" && typeof __REACT_DEVTOOLS_GLOBAL_HOOK__.registerInternalModuleStop === "function") {
-          __REACT_DEVTOOLS_GLOBAL_HOOK__.registerInternalModuleStop(new Error());
-        }
-      })();
-    }
-  }
-});
-
-// node_modules/react/index.js
-var require_react = __commonJS({
-  "node_modules/react/index.js"(exports, module) {
-    "use strict";
-    if (process.env.NODE_ENV === "production") {
-      module.exports = require_react_production_min();
-    } else {
-      module.exports = require_react_development();
-    }
-  }
-});
-
 // node_modules/ws/lib/constants.js
 var require_constants = __commonJS({
   "node_modules/ws/lib/constants.js"(exports, module) {
@@ -6012,6 +3853,2165 @@ var require_websocket_server = __commonJS({
   }
 });
 
+// node_modules/react/cjs/react.production.min.js
+var require_react_production_min = __commonJS({
+  "node_modules/react/cjs/react.production.min.js"(exports) {
+    "use strict";
+    var l = Symbol.for("react.element");
+    var n = Symbol.for("react.portal");
+    var p = Symbol.for("react.fragment");
+    var q = Symbol.for("react.strict_mode");
+    var r = Symbol.for("react.profiler");
+    var t = Symbol.for("react.provider");
+    var u = Symbol.for("react.context");
+    var v = Symbol.for("react.forward_ref");
+    var w = Symbol.for("react.suspense");
+    var x = Symbol.for("react.memo");
+    var y = Symbol.for("react.lazy");
+    var z = Symbol.iterator;
+    function A(a) {
+      if (null === a || "object" !== typeof a) return null;
+      a = z && a[z] || a["@@iterator"];
+      return "function" === typeof a ? a : null;
+    }
+    var B = { isMounted: function() {
+      return false;
+    }, enqueueForceUpdate: function() {
+    }, enqueueReplaceState: function() {
+    }, enqueueSetState: function() {
+    } };
+    var C = Object.assign;
+    var D = {};
+    function E(a, b, e) {
+      this.props = a;
+      this.context = b;
+      this.refs = D;
+      this.updater = e || B;
+    }
+    E.prototype.isReactComponent = {};
+    E.prototype.setState = function(a, b) {
+      if ("object" !== typeof a && "function" !== typeof a && null != a) throw Error("setState(...): takes an object of state variables to update or a function which returns an object of state variables.");
+      this.updater.enqueueSetState(this, a, b, "setState");
+    };
+    E.prototype.forceUpdate = function(a) {
+      this.updater.enqueueForceUpdate(this, a, "forceUpdate");
+    };
+    function F() {
+    }
+    F.prototype = E.prototype;
+    function G(a, b, e) {
+      this.props = a;
+      this.context = b;
+      this.refs = D;
+      this.updater = e || B;
+    }
+    var H = G.prototype = new F();
+    H.constructor = G;
+    C(H, E.prototype);
+    H.isPureReactComponent = true;
+    var I = Array.isArray;
+    var J = Object.prototype.hasOwnProperty;
+    var K = { current: null };
+    var L = { key: true, ref: true, __self: true, __source: true };
+    function M(a, b, e) {
+      var d, c = {}, k = null, h = null;
+      if (null != b) for (d in void 0 !== b.ref && (h = b.ref), void 0 !== b.key && (k = "" + b.key), b) J.call(b, d) && !L.hasOwnProperty(d) && (c[d] = b[d]);
+      var g2 = arguments.length - 2;
+      if (1 === g2) c.children = e;
+      else if (1 < g2) {
+        for (var f = Array(g2), m = 0; m < g2; m++) f[m] = arguments[m + 2];
+        c.children = f;
+      }
+      if (a && a.defaultProps) for (d in g2 = a.defaultProps, g2) void 0 === c[d] && (c[d] = g2[d]);
+      return { $$typeof: l, type: a, key: k, ref: h, props: c, _owner: K.current };
+    }
+    function N(a, b) {
+      return { $$typeof: l, type: a.type, key: b, ref: a.ref, props: a.props, _owner: a._owner };
+    }
+    function O(a) {
+      return "object" === typeof a && null !== a && a.$$typeof === l;
+    }
+    function escape(a) {
+      var b = { "=": "=0", ":": "=2" };
+      return "$" + a.replace(/[=:]/g, function(a2) {
+        return b[a2];
+      });
+    }
+    var P = /\/+/g;
+    function Q(a, b) {
+      return "object" === typeof a && null !== a && null != a.key ? escape("" + a.key) : b.toString(36);
+    }
+    function R(a, b, e, d, c) {
+      var k = typeof a;
+      if ("undefined" === k || "boolean" === k) a = null;
+      var h = false;
+      if (null === a) h = true;
+      else switch (k) {
+        case "string":
+        case "number":
+          h = true;
+          break;
+        case "object":
+          switch (a.$$typeof) {
+            case l:
+            case n:
+              h = true;
+          }
+      }
+      if (h) return h = a, c = c(h), a = "" === d ? "." + Q(h, 0) : d, I(c) ? (e = "", null != a && (e = a.replace(P, "$&/") + "/"), R(c, b, e, "", function(a2) {
+        return a2;
+      })) : null != c && (O(c) && (c = N(c, e + (!c.key || h && h.key === c.key ? "" : ("" + c.key).replace(P, "$&/") + "/") + a)), b.push(c)), 1;
+      h = 0;
+      d = "" === d ? "." : d + ":";
+      if (I(a)) for (var g2 = 0; g2 < a.length; g2++) {
+        k = a[g2];
+        var f = d + Q(k, g2);
+        h += R(k, b, e, f, c);
+      }
+      else if (f = A(a), "function" === typeof f) for (a = f.call(a), g2 = 0; !(k = a.next()).done; ) k = k.value, f = d + Q(k, g2++), h += R(k, b, e, f, c);
+      else if ("object" === k) throw b = String(a), Error("Objects are not valid as a React child (found: " + ("[object Object]" === b ? "object with keys {" + Object.keys(a).join(", ") + "}" : b) + "). If you meant to render a collection of children, use an array instead.");
+      return h;
+    }
+    function S(a, b, e) {
+      if (null == a) return a;
+      var d = [], c = 0;
+      R(a, d, "", "", function(a2) {
+        return b.call(e, a2, c++);
+      });
+      return d;
+    }
+    function T(a) {
+      if (-1 === a._status) {
+        var b = a._result;
+        b = b();
+        b.then(function(b2) {
+          if (0 === a._status || -1 === a._status) a._status = 1, a._result = b2;
+        }, function(b2) {
+          if (0 === a._status || -1 === a._status) a._status = 2, a._result = b2;
+        });
+        -1 === a._status && (a._status = 0, a._result = b);
+      }
+      if (1 === a._status) return a._result.default;
+      throw a._result;
+    }
+    var U = { current: null };
+    var V = { transition: null };
+    var W = { ReactCurrentDispatcher: U, ReactCurrentBatchConfig: V, ReactCurrentOwner: K };
+    function X() {
+      throw Error("act(...) is not supported in production builds of React.");
+    }
+    exports.Children = { map: S, forEach: function(a, b, e) {
+      S(a, function() {
+        b.apply(this, arguments);
+      }, e);
+    }, count: function(a) {
+      var b = 0;
+      S(a, function() {
+        b++;
+      });
+      return b;
+    }, toArray: function(a) {
+      return S(a, function(a2) {
+        return a2;
+      }) || [];
+    }, only: function(a) {
+      if (!O(a)) throw Error("React.Children.only expected to receive a single React element child.");
+      return a;
+    } };
+    exports.Component = E;
+    exports.Fragment = p;
+    exports.Profiler = r;
+    exports.PureComponent = G;
+    exports.StrictMode = q;
+    exports.Suspense = w;
+    exports.__SECRET_INTERNALS_DO_NOT_USE_OR_YOU_WILL_BE_FIRED = W;
+    exports.act = X;
+    exports.cloneElement = function(a, b, e) {
+      if (null === a || void 0 === a) throw Error("React.cloneElement(...): The argument must be a React element, but you passed " + a + ".");
+      var d = C({}, a.props), c = a.key, k = a.ref, h = a._owner;
+      if (null != b) {
+        void 0 !== b.ref && (k = b.ref, h = K.current);
+        void 0 !== b.key && (c = "" + b.key);
+        if (a.type && a.type.defaultProps) var g2 = a.type.defaultProps;
+        for (f in b) J.call(b, f) && !L.hasOwnProperty(f) && (d[f] = void 0 === b[f] && void 0 !== g2 ? g2[f] : b[f]);
+      }
+      var f = arguments.length - 2;
+      if (1 === f) d.children = e;
+      else if (1 < f) {
+        g2 = Array(f);
+        for (var m = 0; m < f; m++) g2[m] = arguments[m + 2];
+        d.children = g2;
+      }
+      return { $$typeof: l, type: a.type, key: c, ref: k, props: d, _owner: h };
+    };
+    exports.createContext = function(a) {
+      a = { $$typeof: u, _currentValue: a, _currentValue2: a, _threadCount: 0, Provider: null, Consumer: null, _defaultValue: null, _globalName: null };
+      a.Provider = { $$typeof: t, _context: a };
+      return a.Consumer = a;
+    };
+    exports.createElement = M;
+    exports.createFactory = function(a) {
+      var b = M.bind(null, a);
+      b.type = a;
+      return b;
+    };
+    exports.createRef = function() {
+      return { current: null };
+    };
+    exports.forwardRef = function(a) {
+      return { $$typeof: v, render: a };
+    };
+    exports.isValidElement = O;
+    exports.lazy = function(a) {
+      return { $$typeof: y, _payload: { _status: -1, _result: a }, _init: T };
+    };
+    exports.memo = function(a, b) {
+      return { $$typeof: x, type: a, compare: void 0 === b ? null : b };
+    };
+    exports.startTransition = function(a) {
+      var b = V.transition;
+      V.transition = {};
+      try {
+        a();
+      } finally {
+        V.transition = b;
+      }
+    };
+    exports.unstable_act = X;
+    exports.useCallback = function(a, b) {
+      return U.current.useCallback(a, b);
+    };
+    exports.useContext = function(a) {
+      return U.current.useContext(a);
+    };
+    exports.useDebugValue = function() {
+    };
+    exports.useDeferredValue = function(a) {
+      return U.current.useDeferredValue(a);
+    };
+    exports.useEffect = function(a, b) {
+      return U.current.useEffect(a, b);
+    };
+    exports.useId = function() {
+      return U.current.useId();
+    };
+    exports.useImperativeHandle = function(a, b, e) {
+      return U.current.useImperativeHandle(a, b, e);
+    };
+    exports.useInsertionEffect = function(a, b) {
+      return U.current.useInsertionEffect(a, b);
+    };
+    exports.useLayoutEffect = function(a, b) {
+      return U.current.useLayoutEffect(a, b);
+    };
+    exports.useMemo = function(a, b) {
+      return U.current.useMemo(a, b);
+    };
+    exports.useReducer = function(a, b, e) {
+      return U.current.useReducer(a, b, e);
+    };
+    exports.useRef = function(a) {
+      return U.current.useRef(a);
+    };
+    exports.useState = function(a) {
+      return U.current.useState(a);
+    };
+    exports.useSyncExternalStore = function(a, b, e) {
+      return U.current.useSyncExternalStore(a, b, e);
+    };
+    exports.useTransition = function() {
+      return U.current.useTransition();
+    };
+    exports.version = "18.3.1";
+  }
+});
+
+// node_modules/react/cjs/react.development.js
+var require_react_development = __commonJS({
+  "node_modules/react/cjs/react.development.js"(exports, module) {
+    "use strict";
+    if (process.env.NODE_ENV !== "production") {
+      (function() {
+        "use strict";
+        if (typeof __REACT_DEVTOOLS_GLOBAL_HOOK__ !== "undefined" && typeof __REACT_DEVTOOLS_GLOBAL_HOOK__.registerInternalModuleStart === "function") {
+          __REACT_DEVTOOLS_GLOBAL_HOOK__.registerInternalModuleStart(new Error());
+        }
+        var ReactVersion = "18.3.1";
+        var REACT_ELEMENT_TYPE = Symbol.for("react.element");
+        var REACT_PORTAL_TYPE = Symbol.for("react.portal");
+        var REACT_FRAGMENT_TYPE = Symbol.for("react.fragment");
+        var REACT_STRICT_MODE_TYPE = Symbol.for("react.strict_mode");
+        var REACT_PROFILER_TYPE = Symbol.for("react.profiler");
+        var REACT_PROVIDER_TYPE = Symbol.for("react.provider");
+        var REACT_CONTEXT_TYPE = Symbol.for("react.context");
+        var REACT_FORWARD_REF_TYPE = Symbol.for("react.forward_ref");
+        var REACT_SUSPENSE_TYPE = Symbol.for("react.suspense");
+        var REACT_SUSPENSE_LIST_TYPE = Symbol.for("react.suspense_list");
+        var REACT_MEMO_TYPE = Symbol.for("react.memo");
+        var REACT_LAZY_TYPE = Symbol.for("react.lazy");
+        var REACT_OFFSCREEN_TYPE = Symbol.for("react.offscreen");
+        var MAYBE_ITERATOR_SYMBOL = Symbol.iterator;
+        var FAUX_ITERATOR_SYMBOL = "@@iterator";
+        function getIteratorFn(maybeIterable) {
+          if (maybeIterable === null || typeof maybeIterable !== "object") {
+            return null;
+          }
+          var maybeIterator = MAYBE_ITERATOR_SYMBOL && maybeIterable[MAYBE_ITERATOR_SYMBOL] || maybeIterable[FAUX_ITERATOR_SYMBOL];
+          if (typeof maybeIterator === "function") {
+            return maybeIterator;
+          }
+          return null;
+        }
+        var ReactCurrentDispatcher = {
+          /**
+           * @internal
+           * @type {ReactComponent}
+           */
+          current: null
+        };
+        var ReactCurrentBatchConfig = {
+          transition: null
+        };
+        var ReactCurrentActQueue = {
+          current: null,
+          // Used to reproduce behavior of `batchedUpdates` in legacy mode.
+          isBatchingLegacy: false,
+          didScheduleLegacyUpdate: false
+        };
+        var ReactCurrentOwner = {
+          /**
+           * @internal
+           * @type {ReactComponent}
+           */
+          current: null
+        };
+        var ReactDebugCurrentFrame = {};
+        var currentExtraStackFrame = null;
+        function setExtraStackFrame(stack) {
+          {
+            currentExtraStackFrame = stack;
+          }
+        }
+        {
+          ReactDebugCurrentFrame.setExtraStackFrame = function(stack) {
+            {
+              currentExtraStackFrame = stack;
+            }
+          };
+          ReactDebugCurrentFrame.getCurrentStack = null;
+          ReactDebugCurrentFrame.getStackAddendum = function() {
+            var stack = "";
+            if (currentExtraStackFrame) {
+              stack += currentExtraStackFrame;
+            }
+            var impl = ReactDebugCurrentFrame.getCurrentStack;
+            if (impl) {
+              stack += impl() || "";
+            }
+            return stack;
+          };
+        }
+        var enableScopeAPI = false;
+        var enableCacheElement = false;
+        var enableTransitionTracing = false;
+        var enableLegacyHidden = false;
+        var enableDebugTracing = false;
+        var ReactSharedInternals = {
+          ReactCurrentDispatcher,
+          ReactCurrentBatchConfig,
+          ReactCurrentOwner
+        };
+        {
+          ReactSharedInternals.ReactDebugCurrentFrame = ReactDebugCurrentFrame;
+          ReactSharedInternals.ReactCurrentActQueue = ReactCurrentActQueue;
+        }
+        function warn(format) {
+          {
+            {
+              for (var _len = arguments.length, args = new Array(_len > 1 ? _len - 1 : 0), _key = 1; _key < _len; _key++) {
+                args[_key - 1] = arguments[_key];
+              }
+              printWarning("warn", format, args);
+            }
+          }
+        }
+        function error(format) {
+          {
+            {
+              for (var _len2 = arguments.length, args = new Array(_len2 > 1 ? _len2 - 1 : 0), _key2 = 1; _key2 < _len2; _key2++) {
+                args[_key2 - 1] = arguments[_key2];
+              }
+              printWarning("error", format, args);
+            }
+          }
+        }
+        function printWarning(level, format, args) {
+          {
+            var ReactDebugCurrentFrame2 = ReactSharedInternals.ReactDebugCurrentFrame;
+            var stack = ReactDebugCurrentFrame2.getStackAddendum();
+            if (stack !== "") {
+              format += "%s";
+              args = args.concat([stack]);
+            }
+            var argsWithFormat = args.map(function(item) {
+              return String(item);
+            });
+            argsWithFormat.unshift("Warning: " + format);
+            Function.prototype.apply.call(console[level], console, argsWithFormat);
+          }
+        }
+        var didWarnStateUpdateForUnmountedComponent = {};
+        function warnNoop(publicInstance, callerName) {
+          {
+            var _constructor = publicInstance.constructor;
+            var componentName = _constructor && (_constructor.displayName || _constructor.name) || "ReactClass";
+            var warningKey = componentName + "." + callerName;
+            if (didWarnStateUpdateForUnmountedComponent[warningKey]) {
+              return;
+            }
+            error("Can't call %s on a component that is not yet mounted. This is a no-op, but it might indicate a bug in your application. Instead, assign to `this.state` directly or define a `state = {};` class property with the desired state in the %s component.", callerName, componentName);
+            didWarnStateUpdateForUnmountedComponent[warningKey] = true;
+          }
+        }
+        var ReactNoopUpdateQueue = {
+          /**
+           * Checks whether or not this composite component is mounted.
+           * @param {ReactClass} publicInstance The instance we want to test.
+           * @return {boolean} True if mounted, false otherwise.
+           * @protected
+           * @final
+           */
+          isMounted: function(publicInstance) {
+            return false;
+          },
+          /**
+           * Forces an update. This should only be invoked when it is known with
+           * certainty that we are **not** in a DOM transaction.
+           *
+           * You may want to call this when you know that some deeper aspect of the
+           * component's state has changed but `setState` was not called.
+           *
+           * This will not invoke `shouldComponentUpdate`, but it will invoke
+           * `componentWillUpdate` and `componentDidUpdate`.
+           *
+           * @param {ReactClass} publicInstance The instance that should rerender.
+           * @param {?function} callback Called after component is updated.
+           * @param {?string} callerName name of the calling function in the public API.
+           * @internal
+           */
+          enqueueForceUpdate: function(publicInstance, callback, callerName) {
+            warnNoop(publicInstance, "forceUpdate");
+          },
+          /**
+           * Replaces all of the state. Always use this or `setState` to mutate state.
+           * You should treat `this.state` as immutable.
+           *
+           * There is no guarantee that `this.state` will be immediately updated, so
+           * accessing `this.state` after calling this method may return the old value.
+           *
+           * @param {ReactClass} publicInstance The instance that should rerender.
+           * @param {object} completeState Next state.
+           * @param {?function} callback Called after component is updated.
+           * @param {?string} callerName name of the calling function in the public API.
+           * @internal
+           */
+          enqueueReplaceState: function(publicInstance, completeState, callback, callerName) {
+            warnNoop(publicInstance, "replaceState");
+          },
+          /**
+           * Sets a subset of the state. This only exists because _pendingState is
+           * internal. This provides a merging strategy that is not available to deep
+           * properties which is confusing. TODO: Expose pendingState or don't use it
+           * during the merge.
+           *
+           * @param {ReactClass} publicInstance The instance that should rerender.
+           * @param {object} partialState Next partial state to be merged with state.
+           * @param {?function} callback Called after component is updated.
+           * @param {?string} Name of the calling function in the public API.
+           * @internal
+           */
+          enqueueSetState: function(publicInstance, partialState, callback, callerName) {
+            warnNoop(publicInstance, "setState");
+          }
+        };
+        var assign = Object.assign;
+        var emptyObject = {};
+        {
+          Object.freeze(emptyObject);
+        }
+        function Component(props, context, updater) {
+          this.props = props;
+          this.context = context;
+          this.refs = emptyObject;
+          this.updater = updater || ReactNoopUpdateQueue;
+        }
+        Component.prototype.isReactComponent = {};
+        Component.prototype.setState = function(partialState, callback) {
+          if (typeof partialState !== "object" && typeof partialState !== "function" && partialState != null) {
+            throw new Error("setState(...): takes an object of state variables to update or a function which returns an object of state variables.");
+          }
+          this.updater.enqueueSetState(this, partialState, callback, "setState");
+        };
+        Component.prototype.forceUpdate = function(callback) {
+          this.updater.enqueueForceUpdate(this, callback, "forceUpdate");
+        };
+        {
+          var deprecatedAPIs = {
+            isMounted: ["isMounted", "Instead, make sure to clean up subscriptions and pending requests in componentWillUnmount to prevent memory leaks."],
+            replaceState: ["replaceState", "Refactor your code to use setState instead (see https://github.com/facebook/react/issues/3236)."]
+          };
+          var defineDeprecationWarning = function(methodName, info) {
+            Object.defineProperty(Component.prototype, methodName, {
+              get: function() {
+                warn("%s(...) is deprecated in plain JavaScript React classes. %s", info[0], info[1]);
+                return void 0;
+              }
+            });
+          };
+          for (var fnName in deprecatedAPIs) {
+            if (deprecatedAPIs.hasOwnProperty(fnName)) {
+              defineDeprecationWarning(fnName, deprecatedAPIs[fnName]);
+            }
+          }
+        }
+        function ComponentDummy() {
+        }
+        ComponentDummy.prototype = Component.prototype;
+        function PureComponent(props, context, updater) {
+          this.props = props;
+          this.context = context;
+          this.refs = emptyObject;
+          this.updater = updater || ReactNoopUpdateQueue;
+        }
+        var pureComponentPrototype = PureComponent.prototype = new ComponentDummy();
+        pureComponentPrototype.constructor = PureComponent;
+        assign(pureComponentPrototype, Component.prototype);
+        pureComponentPrototype.isPureReactComponent = true;
+        function createRef() {
+          var refObject = {
+            current: null
+          };
+          {
+            Object.seal(refObject);
+          }
+          return refObject;
+        }
+        var isArrayImpl = Array.isArray;
+        function isArray(a) {
+          return isArrayImpl(a);
+        }
+        function typeName(value) {
+          {
+            var hasToStringTag = typeof Symbol === "function" && Symbol.toStringTag;
+            var type = hasToStringTag && value[Symbol.toStringTag] || value.constructor.name || "Object";
+            return type;
+          }
+        }
+        function willCoercionThrow(value) {
+          {
+            try {
+              testStringCoercion(value);
+              return false;
+            } catch (e) {
+              return true;
+            }
+          }
+        }
+        function testStringCoercion(value) {
+          return "" + value;
+        }
+        function checkKeyStringCoercion(value) {
+          {
+            if (willCoercionThrow(value)) {
+              error("The provided key is an unsupported type %s. This value must be coerced to a string before before using it here.", typeName(value));
+              return testStringCoercion(value);
+            }
+          }
+        }
+        function getWrappedName(outerType, innerType, wrapperName) {
+          var displayName = outerType.displayName;
+          if (displayName) {
+            return displayName;
+          }
+          var functionName = innerType.displayName || innerType.name || "";
+          return functionName !== "" ? wrapperName + "(" + functionName + ")" : wrapperName;
+        }
+        function getContextName(type) {
+          return type.displayName || "Context";
+        }
+        function getComponentNameFromType(type) {
+          if (type == null) {
+            return null;
+          }
+          {
+            if (typeof type.tag === "number") {
+              error("Received an unexpected object in getComponentNameFromType(). This is likely a bug in React. Please file an issue.");
+            }
+          }
+          if (typeof type === "function") {
+            return type.displayName || type.name || null;
+          }
+          if (typeof type === "string") {
+            return type;
+          }
+          switch (type) {
+            case REACT_FRAGMENT_TYPE:
+              return "Fragment";
+            case REACT_PORTAL_TYPE:
+              return "Portal";
+            case REACT_PROFILER_TYPE:
+              return "Profiler";
+            case REACT_STRICT_MODE_TYPE:
+              return "StrictMode";
+            case REACT_SUSPENSE_TYPE:
+              return "Suspense";
+            case REACT_SUSPENSE_LIST_TYPE:
+              return "SuspenseList";
+          }
+          if (typeof type === "object") {
+            switch (type.$$typeof) {
+              case REACT_CONTEXT_TYPE:
+                var context = type;
+                return getContextName(context) + ".Consumer";
+              case REACT_PROVIDER_TYPE:
+                var provider = type;
+                return getContextName(provider._context) + ".Provider";
+              case REACT_FORWARD_REF_TYPE:
+                return getWrappedName(type, type.render, "ForwardRef");
+              case REACT_MEMO_TYPE:
+                var outerName = type.displayName || null;
+                if (outerName !== null) {
+                  return outerName;
+                }
+                return getComponentNameFromType(type.type) || "Memo";
+              case REACT_LAZY_TYPE: {
+                var lazyComponent = type;
+                var payload = lazyComponent._payload;
+                var init = lazyComponent._init;
+                try {
+                  return getComponentNameFromType(init(payload));
+                } catch (x) {
+                  return null;
+                }
+              }
+            }
+          }
+          return null;
+        }
+        var hasOwnProperty = Object.prototype.hasOwnProperty;
+        var RESERVED_PROPS = {
+          key: true,
+          ref: true,
+          __self: true,
+          __source: true
+        };
+        var specialPropKeyWarningShown, specialPropRefWarningShown, didWarnAboutStringRefs;
+        {
+          didWarnAboutStringRefs = {};
+        }
+        function hasValidRef(config) {
+          {
+            if (hasOwnProperty.call(config, "ref")) {
+              var getter = Object.getOwnPropertyDescriptor(config, "ref").get;
+              if (getter && getter.isReactWarning) {
+                return false;
+              }
+            }
+          }
+          return config.ref !== void 0;
+        }
+        function hasValidKey(config) {
+          {
+            if (hasOwnProperty.call(config, "key")) {
+              var getter = Object.getOwnPropertyDescriptor(config, "key").get;
+              if (getter && getter.isReactWarning) {
+                return false;
+              }
+            }
+          }
+          return config.key !== void 0;
+        }
+        function defineKeyPropWarningGetter(props, displayName) {
+          var warnAboutAccessingKey = function() {
+            {
+              if (!specialPropKeyWarningShown) {
+                specialPropKeyWarningShown = true;
+                error("%s: `key` is not a prop. Trying to access it will result in `undefined` being returned. If you need to access the same value within the child component, you should pass it as a different prop. (https://reactjs.org/link/special-props)", displayName);
+              }
+            }
+          };
+          warnAboutAccessingKey.isReactWarning = true;
+          Object.defineProperty(props, "key", {
+            get: warnAboutAccessingKey,
+            configurable: true
+          });
+        }
+        function defineRefPropWarningGetter(props, displayName) {
+          var warnAboutAccessingRef = function() {
+            {
+              if (!specialPropRefWarningShown) {
+                specialPropRefWarningShown = true;
+                error("%s: `ref` is not a prop. Trying to access it will result in `undefined` being returned. If you need to access the same value within the child component, you should pass it as a different prop. (https://reactjs.org/link/special-props)", displayName);
+              }
+            }
+          };
+          warnAboutAccessingRef.isReactWarning = true;
+          Object.defineProperty(props, "ref", {
+            get: warnAboutAccessingRef,
+            configurable: true
+          });
+        }
+        function warnIfStringRefCannotBeAutoConverted(config) {
+          {
+            if (typeof config.ref === "string" && ReactCurrentOwner.current && config.__self && ReactCurrentOwner.current.stateNode !== config.__self) {
+              var componentName = getComponentNameFromType(ReactCurrentOwner.current.type);
+              if (!didWarnAboutStringRefs[componentName]) {
+                error('Component "%s" contains the string ref "%s". Support for string refs will be removed in a future major release. This case cannot be automatically converted to an arrow function. We ask you to manually fix this case by using useRef() or createRef() instead. Learn more about using refs safely here: https://reactjs.org/link/strict-mode-string-ref', componentName, config.ref);
+                didWarnAboutStringRefs[componentName] = true;
+              }
+            }
+          }
+        }
+        var ReactElement = function(type, key, ref, self, source, owner, props) {
+          var element = {
+            // This tag allows us to uniquely identify this as a React Element
+            $$typeof: REACT_ELEMENT_TYPE,
+            // Built-in properties that belong on the element
+            type,
+            key,
+            ref,
+            props,
+            // Record the component responsible for creating this element.
+            _owner: owner
+          };
+          {
+            element._store = {};
+            Object.defineProperty(element._store, "validated", {
+              configurable: false,
+              enumerable: false,
+              writable: true,
+              value: false
+            });
+            Object.defineProperty(element, "_self", {
+              configurable: false,
+              enumerable: false,
+              writable: false,
+              value: self
+            });
+            Object.defineProperty(element, "_source", {
+              configurable: false,
+              enumerable: false,
+              writable: false,
+              value: source
+            });
+            if (Object.freeze) {
+              Object.freeze(element.props);
+              Object.freeze(element);
+            }
+          }
+          return element;
+        };
+        function createElement(type, config, children) {
+          var propName;
+          var props = {};
+          var key = null;
+          var ref = null;
+          var self = null;
+          var source = null;
+          if (config != null) {
+            if (hasValidRef(config)) {
+              ref = config.ref;
+              {
+                warnIfStringRefCannotBeAutoConverted(config);
+              }
+            }
+            if (hasValidKey(config)) {
+              {
+                checkKeyStringCoercion(config.key);
+              }
+              key = "" + config.key;
+            }
+            self = config.__self === void 0 ? null : config.__self;
+            source = config.__source === void 0 ? null : config.__source;
+            for (propName in config) {
+              if (hasOwnProperty.call(config, propName) && !RESERVED_PROPS.hasOwnProperty(propName)) {
+                props[propName] = config[propName];
+              }
+            }
+          }
+          var childrenLength = arguments.length - 2;
+          if (childrenLength === 1) {
+            props.children = children;
+          } else if (childrenLength > 1) {
+            var childArray = Array(childrenLength);
+            for (var i = 0; i < childrenLength; i++) {
+              childArray[i] = arguments[i + 2];
+            }
+            {
+              if (Object.freeze) {
+                Object.freeze(childArray);
+              }
+            }
+            props.children = childArray;
+          }
+          if (type && type.defaultProps) {
+            var defaultProps = type.defaultProps;
+            for (propName in defaultProps) {
+              if (props[propName] === void 0) {
+                props[propName] = defaultProps[propName];
+              }
+            }
+          }
+          {
+            if (key || ref) {
+              var displayName = typeof type === "function" ? type.displayName || type.name || "Unknown" : type;
+              if (key) {
+                defineKeyPropWarningGetter(props, displayName);
+              }
+              if (ref) {
+                defineRefPropWarningGetter(props, displayName);
+              }
+            }
+          }
+          return ReactElement(type, key, ref, self, source, ReactCurrentOwner.current, props);
+        }
+        function cloneAndReplaceKey(oldElement, newKey) {
+          var newElement = ReactElement(oldElement.type, newKey, oldElement.ref, oldElement._self, oldElement._source, oldElement._owner, oldElement.props);
+          return newElement;
+        }
+        function cloneElement(element, config, children) {
+          if (element === null || element === void 0) {
+            throw new Error("React.cloneElement(...): The argument must be a React element, but you passed " + element + ".");
+          }
+          var propName;
+          var props = assign({}, element.props);
+          var key = element.key;
+          var ref = element.ref;
+          var self = element._self;
+          var source = element._source;
+          var owner = element._owner;
+          if (config != null) {
+            if (hasValidRef(config)) {
+              ref = config.ref;
+              owner = ReactCurrentOwner.current;
+            }
+            if (hasValidKey(config)) {
+              {
+                checkKeyStringCoercion(config.key);
+              }
+              key = "" + config.key;
+            }
+            var defaultProps;
+            if (element.type && element.type.defaultProps) {
+              defaultProps = element.type.defaultProps;
+            }
+            for (propName in config) {
+              if (hasOwnProperty.call(config, propName) && !RESERVED_PROPS.hasOwnProperty(propName)) {
+                if (config[propName] === void 0 && defaultProps !== void 0) {
+                  props[propName] = defaultProps[propName];
+                } else {
+                  props[propName] = config[propName];
+                }
+              }
+            }
+          }
+          var childrenLength = arguments.length - 2;
+          if (childrenLength === 1) {
+            props.children = children;
+          } else if (childrenLength > 1) {
+            var childArray = Array(childrenLength);
+            for (var i = 0; i < childrenLength; i++) {
+              childArray[i] = arguments[i + 2];
+            }
+            props.children = childArray;
+          }
+          return ReactElement(element.type, key, ref, self, source, owner, props);
+        }
+        function isValidElement(object) {
+          return typeof object === "object" && object !== null && object.$$typeof === REACT_ELEMENT_TYPE;
+        }
+        var SEPARATOR = ".";
+        var SUBSEPARATOR = ":";
+        function escape(key) {
+          var escapeRegex = /[=:]/g;
+          var escaperLookup = {
+            "=": "=0",
+            ":": "=2"
+          };
+          var escapedString = key.replace(escapeRegex, function(match) {
+            return escaperLookup[match];
+          });
+          return "$" + escapedString;
+        }
+        var didWarnAboutMaps = false;
+        var userProvidedKeyEscapeRegex = /\/+/g;
+        function escapeUserProvidedKey(text) {
+          return text.replace(userProvidedKeyEscapeRegex, "$&/");
+        }
+        function getElementKey(element, index) {
+          if (typeof element === "object" && element !== null && element.key != null) {
+            {
+              checkKeyStringCoercion(element.key);
+            }
+            return escape("" + element.key);
+          }
+          return index.toString(36);
+        }
+        function mapIntoArray(children, array, escapedPrefix, nameSoFar, callback) {
+          var type = typeof children;
+          if (type === "undefined" || type === "boolean") {
+            children = null;
+          }
+          var invokeCallback = false;
+          if (children === null) {
+            invokeCallback = true;
+          } else {
+            switch (type) {
+              case "string":
+              case "number":
+                invokeCallback = true;
+                break;
+              case "object":
+                switch (children.$$typeof) {
+                  case REACT_ELEMENT_TYPE:
+                  case REACT_PORTAL_TYPE:
+                    invokeCallback = true;
+                }
+            }
+          }
+          if (invokeCallback) {
+            var _child = children;
+            var mappedChild = callback(_child);
+            var childKey = nameSoFar === "" ? SEPARATOR + getElementKey(_child, 0) : nameSoFar;
+            if (isArray(mappedChild)) {
+              var escapedChildKey = "";
+              if (childKey != null) {
+                escapedChildKey = escapeUserProvidedKey(childKey) + "/";
+              }
+              mapIntoArray(mappedChild, array, escapedChildKey, "", function(c) {
+                return c;
+              });
+            } else if (mappedChild != null) {
+              if (isValidElement(mappedChild)) {
+                {
+                  if (mappedChild.key && (!_child || _child.key !== mappedChild.key)) {
+                    checkKeyStringCoercion(mappedChild.key);
+                  }
+                }
+                mappedChild = cloneAndReplaceKey(
+                  mappedChild,
+                  // Keep both the (mapped) and old keys if they differ, just as
+                  // traverseAllChildren used to do for objects as children
+                  escapedPrefix + // $FlowFixMe Flow incorrectly thinks React.Portal doesn't have a key
+                  (mappedChild.key && (!_child || _child.key !== mappedChild.key) ? (
+                    // $FlowFixMe Flow incorrectly thinks existing element's key can be a number
+                    // eslint-disable-next-line react-internal/safe-string-coercion
+                    escapeUserProvidedKey("" + mappedChild.key) + "/"
+                  ) : "") + childKey
+                );
+              }
+              array.push(mappedChild);
+            }
+            return 1;
+          }
+          var child;
+          var nextName;
+          var subtreeCount = 0;
+          var nextNamePrefix = nameSoFar === "" ? SEPARATOR : nameSoFar + SUBSEPARATOR;
+          if (isArray(children)) {
+            for (var i = 0; i < children.length; i++) {
+              child = children[i];
+              nextName = nextNamePrefix + getElementKey(child, i);
+              subtreeCount += mapIntoArray(child, array, escapedPrefix, nextName, callback);
+            }
+          } else {
+            var iteratorFn = getIteratorFn(children);
+            if (typeof iteratorFn === "function") {
+              var iterableChildren = children;
+              {
+                if (iteratorFn === iterableChildren.entries) {
+                  if (!didWarnAboutMaps) {
+                    warn("Using Maps as children is not supported. Use an array of keyed ReactElements instead.");
+                  }
+                  didWarnAboutMaps = true;
+                }
+              }
+              var iterator = iteratorFn.call(iterableChildren);
+              var step;
+              var ii = 0;
+              while (!(step = iterator.next()).done) {
+                child = step.value;
+                nextName = nextNamePrefix + getElementKey(child, ii++);
+                subtreeCount += mapIntoArray(child, array, escapedPrefix, nextName, callback);
+              }
+            } else if (type === "object") {
+              var childrenString = String(children);
+              throw new Error("Objects are not valid as a React child (found: " + (childrenString === "[object Object]" ? "object with keys {" + Object.keys(children).join(", ") + "}" : childrenString) + "). If you meant to render a collection of children, use an array instead.");
+            }
+          }
+          return subtreeCount;
+        }
+        function mapChildren(children, func, context) {
+          if (children == null) {
+            return children;
+          }
+          var result = [];
+          var count = 0;
+          mapIntoArray(children, result, "", "", function(child) {
+            return func.call(context, child, count++);
+          });
+          return result;
+        }
+        function countChildren(children) {
+          var n = 0;
+          mapChildren(children, function() {
+            n++;
+          });
+          return n;
+        }
+        function forEachChildren(children, forEachFunc, forEachContext) {
+          mapChildren(children, function() {
+            forEachFunc.apply(this, arguments);
+          }, forEachContext);
+        }
+        function toArray(children) {
+          return mapChildren(children, function(child) {
+            return child;
+          }) || [];
+        }
+        function onlyChild(children) {
+          if (!isValidElement(children)) {
+            throw new Error("React.Children.only expected to receive a single React element child.");
+          }
+          return children;
+        }
+        function createContext(defaultValue) {
+          var context = {
+            $$typeof: REACT_CONTEXT_TYPE,
+            // As a workaround to support multiple concurrent renderers, we categorize
+            // some renderers as primary and others as secondary. We only expect
+            // there to be two concurrent renderers at most: React Native (primary) and
+            // Fabric (secondary); React DOM (primary) and React ART (secondary).
+            // Secondary renderers store their context values on separate fields.
+            _currentValue: defaultValue,
+            _currentValue2: defaultValue,
+            // Used to track how many concurrent renderers this context currently
+            // supports within in a single renderer. Such as parallel server rendering.
+            _threadCount: 0,
+            // These are circular
+            Provider: null,
+            Consumer: null,
+            // Add these to use same hidden class in VM as ServerContext
+            _defaultValue: null,
+            _globalName: null
+          };
+          context.Provider = {
+            $$typeof: REACT_PROVIDER_TYPE,
+            _context: context
+          };
+          var hasWarnedAboutUsingNestedContextConsumers = false;
+          var hasWarnedAboutUsingConsumerProvider = false;
+          var hasWarnedAboutDisplayNameOnConsumer = false;
+          {
+            var Consumer = {
+              $$typeof: REACT_CONTEXT_TYPE,
+              _context: context
+            };
+            Object.defineProperties(Consumer, {
+              Provider: {
+                get: function() {
+                  if (!hasWarnedAboutUsingConsumerProvider) {
+                    hasWarnedAboutUsingConsumerProvider = true;
+                    error("Rendering <Context.Consumer.Provider> is not supported and will be removed in a future major release. Did you mean to render <Context.Provider> instead?");
+                  }
+                  return context.Provider;
+                },
+                set: function(_Provider) {
+                  context.Provider = _Provider;
+                }
+              },
+              _currentValue: {
+                get: function() {
+                  return context._currentValue;
+                },
+                set: function(_currentValue) {
+                  context._currentValue = _currentValue;
+                }
+              },
+              _currentValue2: {
+                get: function() {
+                  return context._currentValue2;
+                },
+                set: function(_currentValue2) {
+                  context._currentValue2 = _currentValue2;
+                }
+              },
+              _threadCount: {
+                get: function() {
+                  return context._threadCount;
+                },
+                set: function(_threadCount) {
+                  context._threadCount = _threadCount;
+                }
+              },
+              Consumer: {
+                get: function() {
+                  if (!hasWarnedAboutUsingNestedContextConsumers) {
+                    hasWarnedAboutUsingNestedContextConsumers = true;
+                    error("Rendering <Context.Consumer.Consumer> is not supported and will be removed in a future major release. Did you mean to render <Context.Consumer> instead?");
+                  }
+                  return context.Consumer;
+                }
+              },
+              displayName: {
+                get: function() {
+                  return context.displayName;
+                },
+                set: function(displayName) {
+                  if (!hasWarnedAboutDisplayNameOnConsumer) {
+                    warn("Setting `displayName` on Context.Consumer has no effect. You should set it directly on the context with Context.displayName = '%s'.", displayName);
+                    hasWarnedAboutDisplayNameOnConsumer = true;
+                  }
+                }
+              }
+            });
+            context.Consumer = Consumer;
+          }
+          {
+            context._currentRenderer = null;
+            context._currentRenderer2 = null;
+          }
+          return context;
+        }
+        var Uninitialized = -1;
+        var Pending = 0;
+        var Resolved = 1;
+        var Rejected = 2;
+        function lazyInitializer(payload) {
+          if (payload._status === Uninitialized) {
+            var ctor = payload._result;
+            var thenable = ctor();
+            thenable.then(function(moduleObject2) {
+              if (payload._status === Pending || payload._status === Uninitialized) {
+                var resolved = payload;
+                resolved._status = Resolved;
+                resolved._result = moduleObject2;
+              }
+            }, function(error2) {
+              if (payload._status === Pending || payload._status === Uninitialized) {
+                var rejected = payload;
+                rejected._status = Rejected;
+                rejected._result = error2;
+              }
+            });
+            if (payload._status === Uninitialized) {
+              var pending = payload;
+              pending._status = Pending;
+              pending._result = thenable;
+            }
+          }
+          if (payload._status === Resolved) {
+            var moduleObject = payload._result;
+            {
+              if (moduleObject === void 0) {
+                error("lazy: Expected the result of a dynamic import() call. Instead received: %s\n\nYour code should look like: \n  const MyComponent = lazy(() => import('./MyComponent'))\n\nDid you accidentally put curly braces around the import?", moduleObject);
+              }
+            }
+            {
+              if (!("default" in moduleObject)) {
+                error("lazy: Expected the result of a dynamic import() call. Instead received: %s\n\nYour code should look like: \n  const MyComponent = lazy(() => import('./MyComponent'))", moduleObject);
+              }
+            }
+            return moduleObject.default;
+          } else {
+            throw payload._result;
+          }
+        }
+        function lazy(ctor) {
+          var payload = {
+            // We use these fields to store the result.
+            _status: Uninitialized,
+            _result: ctor
+          };
+          var lazyType = {
+            $$typeof: REACT_LAZY_TYPE,
+            _payload: payload,
+            _init: lazyInitializer
+          };
+          {
+            var defaultProps;
+            var propTypes;
+            Object.defineProperties(lazyType, {
+              defaultProps: {
+                configurable: true,
+                get: function() {
+                  return defaultProps;
+                },
+                set: function(newDefaultProps) {
+                  error("React.lazy(...): It is not supported to assign `defaultProps` to a lazy component import. Either specify them where the component is defined, or create a wrapping component around it.");
+                  defaultProps = newDefaultProps;
+                  Object.defineProperty(lazyType, "defaultProps", {
+                    enumerable: true
+                  });
+                }
+              },
+              propTypes: {
+                configurable: true,
+                get: function() {
+                  return propTypes;
+                },
+                set: function(newPropTypes) {
+                  error("React.lazy(...): It is not supported to assign `propTypes` to a lazy component import. Either specify them where the component is defined, or create a wrapping component around it.");
+                  propTypes = newPropTypes;
+                  Object.defineProperty(lazyType, "propTypes", {
+                    enumerable: true
+                  });
+                }
+              }
+            });
+          }
+          return lazyType;
+        }
+        function forwardRef(render) {
+          {
+            if (render != null && render.$$typeof === REACT_MEMO_TYPE) {
+              error("forwardRef requires a render function but received a `memo` component. Instead of forwardRef(memo(...)), use memo(forwardRef(...)).");
+            } else if (typeof render !== "function") {
+              error("forwardRef requires a render function but was given %s.", render === null ? "null" : typeof render);
+            } else {
+              if (render.length !== 0 && render.length !== 2) {
+                error("forwardRef render functions accept exactly two parameters: props and ref. %s", render.length === 1 ? "Did you forget to use the ref parameter?" : "Any additional parameter will be undefined.");
+              }
+            }
+            if (render != null) {
+              if (render.defaultProps != null || render.propTypes != null) {
+                error("forwardRef render functions do not support propTypes or defaultProps. Did you accidentally pass a React component?");
+              }
+            }
+          }
+          var elementType = {
+            $$typeof: REACT_FORWARD_REF_TYPE,
+            render
+          };
+          {
+            var ownName;
+            Object.defineProperty(elementType, "displayName", {
+              enumerable: false,
+              configurable: true,
+              get: function() {
+                return ownName;
+              },
+              set: function(name) {
+                ownName = name;
+                if (!render.name && !render.displayName) {
+                  render.displayName = name;
+                }
+              }
+            });
+          }
+          return elementType;
+        }
+        var REACT_MODULE_REFERENCE;
+        {
+          REACT_MODULE_REFERENCE = Symbol.for("react.module.reference");
+        }
+        function isValidElementType(type) {
+          if (typeof type === "string" || typeof type === "function") {
+            return true;
+          }
+          if (type === REACT_FRAGMENT_TYPE || type === REACT_PROFILER_TYPE || enableDebugTracing || type === REACT_STRICT_MODE_TYPE || type === REACT_SUSPENSE_TYPE || type === REACT_SUSPENSE_LIST_TYPE || enableLegacyHidden || type === REACT_OFFSCREEN_TYPE || enableScopeAPI || enableCacheElement || enableTransitionTracing) {
+            return true;
+          }
+          if (typeof type === "object" && type !== null) {
+            if (type.$$typeof === REACT_LAZY_TYPE || type.$$typeof === REACT_MEMO_TYPE || type.$$typeof === REACT_PROVIDER_TYPE || type.$$typeof === REACT_CONTEXT_TYPE || type.$$typeof === REACT_FORWARD_REF_TYPE || // This needs to include all possible module reference object
+            // types supported by any Flight configuration anywhere since
+            // we don't know which Flight build this will end up being used
+            // with.
+            type.$$typeof === REACT_MODULE_REFERENCE || type.getModuleId !== void 0) {
+              return true;
+            }
+          }
+          return false;
+        }
+        function memo(type, compare) {
+          {
+            if (!isValidElementType(type)) {
+              error("memo: The first argument must be a component. Instead received: %s", type === null ? "null" : typeof type);
+            }
+          }
+          var elementType = {
+            $$typeof: REACT_MEMO_TYPE,
+            type,
+            compare: compare === void 0 ? null : compare
+          };
+          {
+            var ownName;
+            Object.defineProperty(elementType, "displayName", {
+              enumerable: false,
+              configurable: true,
+              get: function() {
+                return ownName;
+              },
+              set: function(name) {
+                ownName = name;
+                if (!type.name && !type.displayName) {
+                  type.displayName = name;
+                }
+              }
+            });
+          }
+          return elementType;
+        }
+        function resolveDispatcher() {
+          var dispatcher = ReactCurrentDispatcher.current;
+          {
+            if (dispatcher === null) {
+              error("Invalid hook call. Hooks can only be called inside of the body of a function component. This could happen for one of the following reasons:\n1. You might have mismatching versions of React and the renderer (such as React DOM)\n2. You might be breaking the Rules of Hooks\n3. You might have more than one copy of React in the same app\nSee https://reactjs.org/link/invalid-hook-call for tips about how to debug and fix this problem.");
+            }
+          }
+          return dispatcher;
+        }
+        function useContext(Context) {
+          var dispatcher = resolveDispatcher();
+          {
+            if (Context._context !== void 0) {
+              var realContext = Context._context;
+              if (realContext.Consumer === Context) {
+                error("Calling useContext(Context.Consumer) is not supported, may cause bugs, and will be removed in a future major release. Did you mean to call useContext(Context) instead?");
+              } else if (realContext.Provider === Context) {
+                error("Calling useContext(Context.Provider) is not supported. Did you mean to call useContext(Context) instead?");
+              }
+            }
+          }
+          return dispatcher.useContext(Context);
+        }
+        function useState2(initialState) {
+          var dispatcher = resolveDispatcher();
+          return dispatcher.useState(initialState);
+        }
+        function useReducer(reducer, initialArg, init) {
+          var dispatcher = resolveDispatcher();
+          return dispatcher.useReducer(reducer, initialArg, init);
+        }
+        function useRef(initialValue) {
+          var dispatcher = resolveDispatcher();
+          return dispatcher.useRef(initialValue);
+        }
+        function useEffect2(create, deps) {
+          var dispatcher = resolveDispatcher();
+          return dispatcher.useEffect(create, deps);
+        }
+        function useInsertionEffect(create, deps) {
+          var dispatcher = resolveDispatcher();
+          return dispatcher.useInsertionEffect(create, deps);
+        }
+        function useLayoutEffect(create, deps) {
+          var dispatcher = resolveDispatcher();
+          return dispatcher.useLayoutEffect(create, deps);
+        }
+        function useCallback2(callback, deps) {
+          var dispatcher = resolveDispatcher();
+          return dispatcher.useCallback(callback, deps);
+        }
+        function useMemo(create, deps) {
+          var dispatcher = resolveDispatcher();
+          return dispatcher.useMemo(create, deps);
+        }
+        function useImperativeHandle(ref, create, deps) {
+          var dispatcher = resolveDispatcher();
+          return dispatcher.useImperativeHandle(ref, create, deps);
+        }
+        function useDebugValue(value, formatterFn) {
+          {
+            var dispatcher = resolveDispatcher();
+            return dispatcher.useDebugValue(value, formatterFn);
+          }
+        }
+        function useTransition() {
+          var dispatcher = resolveDispatcher();
+          return dispatcher.useTransition();
+        }
+        function useDeferredValue(value) {
+          var dispatcher = resolveDispatcher();
+          return dispatcher.useDeferredValue(value);
+        }
+        function useId() {
+          var dispatcher = resolveDispatcher();
+          return dispatcher.useId();
+        }
+        function useSyncExternalStore(subscribe, getSnapshot, getServerSnapshot) {
+          var dispatcher = resolveDispatcher();
+          return dispatcher.useSyncExternalStore(subscribe, getSnapshot, getServerSnapshot);
+        }
+        var disabledDepth = 0;
+        var prevLog;
+        var prevInfo;
+        var prevWarn;
+        var prevError;
+        var prevGroup;
+        var prevGroupCollapsed;
+        var prevGroupEnd;
+        function disabledLog() {
+        }
+        disabledLog.__reactDisabledLog = true;
+        function disableLogs() {
+          {
+            if (disabledDepth === 0) {
+              prevLog = console.log;
+              prevInfo = console.info;
+              prevWarn = console.warn;
+              prevError = console.error;
+              prevGroup = console.group;
+              prevGroupCollapsed = console.groupCollapsed;
+              prevGroupEnd = console.groupEnd;
+              var props = {
+                configurable: true,
+                enumerable: true,
+                value: disabledLog,
+                writable: true
+              };
+              Object.defineProperties(console, {
+                info: props,
+                log: props,
+                warn: props,
+                error: props,
+                group: props,
+                groupCollapsed: props,
+                groupEnd: props
+              });
+            }
+            disabledDepth++;
+          }
+        }
+        function reenableLogs() {
+          {
+            disabledDepth--;
+            if (disabledDepth === 0) {
+              var props = {
+                configurable: true,
+                enumerable: true,
+                writable: true
+              };
+              Object.defineProperties(console, {
+                log: assign({}, props, {
+                  value: prevLog
+                }),
+                info: assign({}, props, {
+                  value: prevInfo
+                }),
+                warn: assign({}, props, {
+                  value: prevWarn
+                }),
+                error: assign({}, props, {
+                  value: prevError
+                }),
+                group: assign({}, props, {
+                  value: prevGroup
+                }),
+                groupCollapsed: assign({}, props, {
+                  value: prevGroupCollapsed
+                }),
+                groupEnd: assign({}, props, {
+                  value: prevGroupEnd
+                })
+              });
+            }
+            if (disabledDepth < 0) {
+              error("disabledDepth fell below zero. This is a bug in React. Please file an issue.");
+            }
+          }
+        }
+        var ReactCurrentDispatcher$1 = ReactSharedInternals.ReactCurrentDispatcher;
+        var prefix;
+        function describeBuiltInComponentFrame(name, source, ownerFn) {
+          {
+            if (prefix === void 0) {
+              try {
+                throw Error();
+              } catch (x) {
+                var match = x.stack.trim().match(/\n( *(at )?)/);
+                prefix = match && match[1] || "";
+              }
+            }
+            return "\n" + prefix + name;
+          }
+        }
+        var reentry = false;
+        var componentFrameCache;
+        {
+          var PossiblyWeakMap = typeof WeakMap === "function" ? WeakMap : Map;
+          componentFrameCache = new PossiblyWeakMap();
+        }
+        function describeNativeComponentFrame(fn, construct) {
+          if (!fn || reentry) {
+            return "";
+          }
+          {
+            var frame = componentFrameCache.get(fn);
+            if (frame !== void 0) {
+              return frame;
+            }
+          }
+          var control;
+          reentry = true;
+          var previousPrepareStackTrace = Error.prepareStackTrace;
+          Error.prepareStackTrace = void 0;
+          var previousDispatcher;
+          {
+            previousDispatcher = ReactCurrentDispatcher$1.current;
+            ReactCurrentDispatcher$1.current = null;
+            disableLogs();
+          }
+          try {
+            if (construct) {
+              var Fake = function() {
+                throw Error();
+              };
+              Object.defineProperty(Fake.prototype, "props", {
+                set: function() {
+                  throw Error();
+                }
+              });
+              if (typeof Reflect === "object" && Reflect.construct) {
+                try {
+                  Reflect.construct(Fake, []);
+                } catch (x) {
+                  control = x;
+                }
+                Reflect.construct(fn, [], Fake);
+              } else {
+                try {
+                  Fake.call();
+                } catch (x) {
+                  control = x;
+                }
+                fn.call(Fake.prototype);
+              }
+            } else {
+              try {
+                throw Error();
+              } catch (x) {
+                control = x;
+              }
+              fn();
+            }
+          } catch (sample) {
+            if (sample && control && typeof sample.stack === "string") {
+              var sampleLines = sample.stack.split("\n");
+              var controlLines = control.stack.split("\n");
+              var s = sampleLines.length - 1;
+              var c = controlLines.length - 1;
+              while (s >= 1 && c >= 0 && sampleLines[s] !== controlLines[c]) {
+                c--;
+              }
+              for (; s >= 1 && c >= 0; s--, c--) {
+                if (sampleLines[s] !== controlLines[c]) {
+                  if (s !== 1 || c !== 1) {
+                    do {
+                      s--;
+                      c--;
+                      if (c < 0 || sampleLines[s] !== controlLines[c]) {
+                        var _frame = "\n" + sampleLines[s].replace(" at new ", " at ");
+                        if (fn.displayName && _frame.includes("<anonymous>")) {
+                          _frame = _frame.replace("<anonymous>", fn.displayName);
+                        }
+                        {
+                          if (typeof fn === "function") {
+                            componentFrameCache.set(fn, _frame);
+                          }
+                        }
+                        return _frame;
+                      }
+                    } while (s >= 1 && c >= 0);
+                  }
+                  break;
+                }
+              }
+            }
+          } finally {
+            reentry = false;
+            {
+              ReactCurrentDispatcher$1.current = previousDispatcher;
+              reenableLogs();
+            }
+            Error.prepareStackTrace = previousPrepareStackTrace;
+          }
+          var name = fn ? fn.displayName || fn.name : "";
+          var syntheticFrame = name ? describeBuiltInComponentFrame(name) : "";
+          {
+            if (typeof fn === "function") {
+              componentFrameCache.set(fn, syntheticFrame);
+            }
+          }
+          return syntheticFrame;
+        }
+        function describeFunctionComponentFrame(fn, source, ownerFn) {
+          {
+            return describeNativeComponentFrame(fn, false);
+          }
+        }
+        function shouldConstruct(Component2) {
+          var prototype = Component2.prototype;
+          return !!(prototype && prototype.isReactComponent);
+        }
+        function describeUnknownElementTypeFrameInDEV(type, source, ownerFn) {
+          if (type == null) {
+            return "";
+          }
+          if (typeof type === "function") {
+            {
+              return describeNativeComponentFrame(type, shouldConstruct(type));
+            }
+          }
+          if (typeof type === "string") {
+            return describeBuiltInComponentFrame(type);
+          }
+          switch (type) {
+            case REACT_SUSPENSE_TYPE:
+              return describeBuiltInComponentFrame("Suspense");
+            case REACT_SUSPENSE_LIST_TYPE:
+              return describeBuiltInComponentFrame("SuspenseList");
+          }
+          if (typeof type === "object") {
+            switch (type.$$typeof) {
+              case REACT_FORWARD_REF_TYPE:
+                return describeFunctionComponentFrame(type.render);
+              case REACT_MEMO_TYPE:
+                return describeUnknownElementTypeFrameInDEV(type.type, source, ownerFn);
+              case REACT_LAZY_TYPE: {
+                var lazyComponent = type;
+                var payload = lazyComponent._payload;
+                var init = lazyComponent._init;
+                try {
+                  return describeUnknownElementTypeFrameInDEV(init(payload), source, ownerFn);
+                } catch (x) {
+                }
+              }
+            }
+          }
+          return "";
+        }
+        var loggedTypeFailures = {};
+        var ReactDebugCurrentFrame$1 = ReactSharedInternals.ReactDebugCurrentFrame;
+        function setCurrentlyValidatingElement(element) {
+          {
+            if (element) {
+              var owner = element._owner;
+              var stack = describeUnknownElementTypeFrameInDEV(element.type, element._source, owner ? owner.type : null);
+              ReactDebugCurrentFrame$1.setExtraStackFrame(stack);
+            } else {
+              ReactDebugCurrentFrame$1.setExtraStackFrame(null);
+            }
+          }
+        }
+        function checkPropTypes(typeSpecs, values, location, componentName, element) {
+          {
+            var has = Function.call.bind(hasOwnProperty);
+            for (var typeSpecName in typeSpecs) {
+              if (has(typeSpecs, typeSpecName)) {
+                var error$1 = void 0;
+                try {
+                  if (typeof typeSpecs[typeSpecName] !== "function") {
+                    var err = Error((componentName || "React class") + ": " + location + " type `" + typeSpecName + "` is invalid; it must be a function, usually from the `prop-types` package, but received `" + typeof typeSpecs[typeSpecName] + "`.This often happens because of typos such as `PropTypes.function` instead of `PropTypes.func`.");
+                    err.name = "Invariant Violation";
+                    throw err;
+                  }
+                  error$1 = typeSpecs[typeSpecName](values, typeSpecName, componentName, location, null, "SECRET_DO_NOT_PASS_THIS_OR_YOU_WILL_BE_FIRED");
+                } catch (ex) {
+                  error$1 = ex;
+                }
+                if (error$1 && !(error$1 instanceof Error)) {
+                  setCurrentlyValidatingElement(element);
+                  error("%s: type specification of %s `%s` is invalid; the type checker function must return `null` or an `Error` but returned a %s. You may have forgotten to pass an argument to the type checker creator (arrayOf, instanceOf, objectOf, oneOf, oneOfType, and shape all require an argument).", componentName || "React class", location, typeSpecName, typeof error$1);
+                  setCurrentlyValidatingElement(null);
+                }
+                if (error$1 instanceof Error && !(error$1.message in loggedTypeFailures)) {
+                  loggedTypeFailures[error$1.message] = true;
+                  setCurrentlyValidatingElement(element);
+                  error("Failed %s type: %s", location, error$1.message);
+                  setCurrentlyValidatingElement(null);
+                }
+              }
+            }
+          }
+        }
+        function setCurrentlyValidatingElement$1(element) {
+          {
+            if (element) {
+              var owner = element._owner;
+              var stack = describeUnknownElementTypeFrameInDEV(element.type, element._source, owner ? owner.type : null);
+              setExtraStackFrame(stack);
+            } else {
+              setExtraStackFrame(null);
+            }
+          }
+        }
+        var propTypesMisspellWarningShown;
+        {
+          propTypesMisspellWarningShown = false;
+        }
+        function getDeclarationErrorAddendum() {
+          if (ReactCurrentOwner.current) {
+            var name = getComponentNameFromType(ReactCurrentOwner.current.type);
+            if (name) {
+              return "\n\nCheck the render method of `" + name + "`.";
+            }
+          }
+          return "";
+        }
+        function getSourceInfoErrorAddendum(source) {
+          if (source !== void 0) {
+            var fileName = source.fileName.replace(/^.*[\\\/]/, "");
+            var lineNumber = source.lineNumber;
+            return "\n\nCheck your code at " + fileName + ":" + lineNumber + ".";
+          }
+          return "";
+        }
+        function getSourceInfoErrorAddendumForProps(elementProps) {
+          if (elementProps !== null && elementProps !== void 0) {
+            return getSourceInfoErrorAddendum(elementProps.__source);
+          }
+          return "";
+        }
+        var ownerHasKeyUseWarning = {};
+        function getCurrentComponentErrorInfo(parentType) {
+          var info = getDeclarationErrorAddendum();
+          if (!info) {
+            var parentName = typeof parentType === "string" ? parentType : parentType.displayName || parentType.name;
+            if (parentName) {
+              info = "\n\nCheck the top-level render call using <" + parentName + ">.";
+            }
+          }
+          return info;
+        }
+        function validateExplicitKey(element, parentType) {
+          if (!element._store || element._store.validated || element.key != null) {
+            return;
+          }
+          element._store.validated = true;
+          var currentComponentErrorInfo = getCurrentComponentErrorInfo(parentType);
+          if (ownerHasKeyUseWarning[currentComponentErrorInfo]) {
+            return;
+          }
+          ownerHasKeyUseWarning[currentComponentErrorInfo] = true;
+          var childOwner = "";
+          if (element && element._owner && element._owner !== ReactCurrentOwner.current) {
+            childOwner = " It was passed a child from " + getComponentNameFromType(element._owner.type) + ".";
+          }
+          {
+            setCurrentlyValidatingElement$1(element);
+            error('Each child in a list should have a unique "key" prop.%s%s See https://reactjs.org/link/warning-keys for more information.', currentComponentErrorInfo, childOwner);
+            setCurrentlyValidatingElement$1(null);
+          }
+        }
+        function validateChildKeys(node, parentType) {
+          if (typeof node !== "object") {
+            return;
+          }
+          if (isArray(node)) {
+            for (var i = 0; i < node.length; i++) {
+              var child = node[i];
+              if (isValidElement(child)) {
+                validateExplicitKey(child, parentType);
+              }
+            }
+          } else if (isValidElement(node)) {
+            if (node._store) {
+              node._store.validated = true;
+            }
+          } else if (node) {
+            var iteratorFn = getIteratorFn(node);
+            if (typeof iteratorFn === "function") {
+              if (iteratorFn !== node.entries) {
+                var iterator = iteratorFn.call(node);
+                var step;
+                while (!(step = iterator.next()).done) {
+                  if (isValidElement(step.value)) {
+                    validateExplicitKey(step.value, parentType);
+                  }
+                }
+              }
+            }
+          }
+        }
+        function validatePropTypes(element) {
+          {
+            var type = element.type;
+            if (type === null || type === void 0 || typeof type === "string") {
+              return;
+            }
+            var propTypes;
+            if (typeof type === "function") {
+              propTypes = type.propTypes;
+            } else if (typeof type === "object" && (type.$$typeof === REACT_FORWARD_REF_TYPE || // Note: Memo only checks outer props here.
+            // Inner props are checked in the reconciler.
+            type.$$typeof === REACT_MEMO_TYPE)) {
+              propTypes = type.propTypes;
+            } else {
+              return;
+            }
+            if (propTypes) {
+              var name = getComponentNameFromType(type);
+              checkPropTypes(propTypes, element.props, "prop", name, element);
+            } else if (type.PropTypes !== void 0 && !propTypesMisspellWarningShown) {
+              propTypesMisspellWarningShown = true;
+              var _name = getComponentNameFromType(type);
+              error("Component %s declared `PropTypes` instead of `propTypes`. Did you misspell the property assignment?", _name || "Unknown");
+            }
+            if (typeof type.getDefaultProps === "function" && !type.getDefaultProps.isReactClassApproved) {
+              error("getDefaultProps is only used on classic React.createClass definitions. Use a static property named `defaultProps` instead.");
+            }
+          }
+        }
+        function validateFragmentProps(fragment) {
+          {
+            var keys = Object.keys(fragment.props);
+            for (var i = 0; i < keys.length; i++) {
+              var key = keys[i];
+              if (key !== "children" && key !== "key") {
+                setCurrentlyValidatingElement$1(fragment);
+                error("Invalid prop `%s` supplied to `React.Fragment`. React.Fragment can only have `key` and `children` props.", key);
+                setCurrentlyValidatingElement$1(null);
+                break;
+              }
+            }
+            if (fragment.ref !== null) {
+              setCurrentlyValidatingElement$1(fragment);
+              error("Invalid attribute `ref` supplied to `React.Fragment`.");
+              setCurrentlyValidatingElement$1(null);
+            }
+          }
+        }
+        function createElementWithValidation(type, props, children) {
+          var validType = isValidElementType(type);
+          if (!validType) {
+            var info = "";
+            if (type === void 0 || typeof type === "object" && type !== null && Object.keys(type).length === 0) {
+              info += " You likely forgot to export your component from the file it's defined in, or you might have mixed up default and named imports.";
+            }
+            var sourceInfo = getSourceInfoErrorAddendumForProps(props);
+            if (sourceInfo) {
+              info += sourceInfo;
+            } else {
+              info += getDeclarationErrorAddendum();
+            }
+            var typeString;
+            if (type === null) {
+              typeString = "null";
+            } else if (isArray(type)) {
+              typeString = "array";
+            } else if (type !== void 0 && type.$$typeof === REACT_ELEMENT_TYPE) {
+              typeString = "<" + (getComponentNameFromType(type.type) || "Unknown") + " />";
+              info = " Did you accidentally export a JSX literal instead of a component?";
+            } else {
+              typeString = typeof type;
+            }
+            {
+              error("React.createElement: type is invalid -- expected a string (for built-in components) or a class/function (for composite components) but got: %s.%s", typeString, info);
+            }
+          }
+          var element = createElement.apply(this, arguments);
+          if (element == null) {
+            return element;
+          }
+          if (validType) {
+            for (var i = 2; i < arguments.length; i++) {
+              validateChildKeys(arguments[i], type);
+            }
+          }
+          if (type === REACT_FRAGMENT_TYPE) {
+            validateFragmentProps(element);
+          } else {
+            validatePropTypes(element);
+          }
+          return element;
+        }
+        var didWarnAboutDeprecatedCreateFactory = false;
+        function createFactoryWithValidation(type) {
+          var validatedFactory = createElementWithValidation.bind(null, type);
+          validatedFactory.type = type;
+          {
+            if (!didWarnAboutDeprecatedCreateFactory) {
+              didWarnAboutDeprecatedCreateFactory = true;
+              warn("React.createFactory() is deprecated and will be removed in a future major release. Consider using JSX or use React.createElement() directly instead.");
+            }
+            Object.defineProperty(validatedFactory, "type", {
+              enumerable: false,
+              get: function() {
+                warn("Factory.type is deprecated. Access the class directly before passing it to createFactory.");
+                Object.defineProperty(this, "type", {
+                  value: type
+                });
+                return type;
+              }
+            });
+          }
+          return validatedFactory;
+        }
+        function cloneElementWithValidation(element, props, children) {
+          var newElement = cloneElement.apply(this, arguments);
+          for (var i = 2; i < arguments.length; i++) {
+            validateChildKeys(arguments[i], newElement.type);
+          }
+          validatePropTypes(newElement);
+          return newElement;
+        }
+        function startTransition(scope, options) {
+          var prevTransition = ReactCurrentBatchConfig.transition;
+          ReactCurrentBatchConfig.transition = {};
+          var currentTransition = ReactCurrentBatchConfig.transition;
+          {
+            ReactCurrentBatchConfig.transition._updatedFibers = /* @__PURE__ */ new Set();
+          }
+          try {
+            scope();
+          } finally {
+            ReactCurrentBatchConfig.transition = prevTransition;
+            {
+              if (prevTransition === null && currentTransition._updatedFibers) {
+                var updatedFibersCount = currentTransition._updatedFibers.size;
+                if (updatedFibersCount > 10) {
+                  warn("Detected a large number of updates inside startTransition. If this is due to a subscription please re-write it to use React provided hooks. Otherwise concurrent mode guarantees are off the table.");
+                }
+                currentTransition._updatedFibers.clear();
+              }
+            }
+          }
+        }
+        var didWarnAboutMessageChannel = false;
+        var enqueueTaskImpl = null;
+        function enqueueTask(task) {
+          if (enqueueTaskImpl === null) {
+            try {
+              var requireString = ("require" + Math.random()).slice(0, 7);
+              var nodeRequire = module && module[requireString];
+              enqueueTaskImpl = nodeRequire.call(module, "timers").setImmediate;
+            } catch (_err) {
+              enqueueTaskImpl = function(callback) {
+                {
+                  if (didWarnAboutMessageChannel === false) {
+                    didWarnAboutMessageChannel = true;
+                    if (typeof MessageChannel === "undefined") {
+                      error("This browser does not have a MessageChannel implementation, so enqueuing tasks via await act(async () => ...) will fail. Please file an issue at https://github.com/facebook/react/issues if you encounter this warning.");
+                    }
+                  }
+                }
+                var channel = new MessageChannel();
+                channel.port1.onmessage = callback;
+                channel.port2.postMessage(void 0);
+              };
+            }
+          }
+          return enqueueTaskImpl(task);
+        }
+        var actScopeDepth = 0;
+        var didWarnNoAwaitAct = false;
+        function act(callback) {
+          {
+            var prevActScopeDepth = actScopeDepth;
+            actScopeDepth++;
+            if (ReactCurrentActQueue.current === null) {
+              ReactCurrentActQueue.current = [];
+            }
+            var prevIsBatchingLegacy = ReactCurrentActQueue.isBatchingLegacy;
+            var result;
+            try {
+              ReactCurrentActQueue.isBatchingLegacy = true;
+              result = callback();
+              if (!prevIsBatchingLegacy && ReactCurrentActQueue.didScheduleLegacyUpdate) {
+                var queue = ReactCurrentActQueue.current;
+                if (queue !== null) {
+                  ReactCurrentActQueue.didScheduleLegacyUpdate = false;
+                  flushActQueue(queue);
+                }
+              }
+            } catch (error2) {
+              popActScope(prevActScopeDepth);
+              throw error2;
+            } finally {
+              ReactCurrentActQueue.isBatchingLegacy = prevIsBatchingLegacy;
+            }
+            if (result !== null && typeof result === "object" && typeof result.then === "function") {
+              var thenableResult = result;
+              var wasAwaited = false;
+              var thenable = {
+                then: function(resolve2, reject) {
+                  wasAwaited = true;
+                  thenableResult.then(function(returnValue2) {
+                    popActScope(prevActScopeDepth);
+                    if (actScopeDepth === 0) {
+                      recursivelyFlushAsyncActWork(returnValue2, resolve2, reject);
+                    } else {
+                      resolve2(returnValue2);
+                    }
+                  }, function(error2) {
+                    popActScope(prevActScopeDepth);
+                    reject(error2);
+                  });
+                }
+              };
+              {
+                if (!didWarnNoAwaitAct && typeof Promise !== "undefined") {
+                  Promise.resolve().then(function() {
+                  }).then(function() {
+                    if (!wasAwaited) {
+                      didWarnNoAwaitAct = true;
+                      error("You called act(async () => ...) without await. This could lead to unexpected testing behaviour, interleaving multiple act calls and mixing their scopes. You should - await act(async () => ...);");
+                    }
+                  });
+                }
+              }
+              return thenable;
+            } else {
+              var returnValue = result;
+              popActScope(prevActScopeDepth);
+              if (actScopeDepth === 0) {
+                var _queue = ReactCurrentActQueue.current;
+                if (_queue !== null) {
+                  flushActQueue(_queue);
+                  ReactCurrentActQueue.current = null;
+                }
+                var _thenable = {
+                  then: function(resolve2, reject) {
+                    if (ReactCurrentActQueue.current === null) {
+                      ReactCurrentActQueue.current = [];
+                      recursivelyFlushAsyncActWork(returnValue, resolve2, reject);
+                    } else {
+                      resolve2(returnValue);
+                    }
+                  }
+                };
+                return _thenable;
+              } else {
+                var _thenable2 = {
+                  then: function(resolve2, reject) {
+                    resolve2(returnValue);
+                  }
+                };
+                return _thenable2;
+              }
+            }
+          }
+        }
+        function popActScope(prevActScopeDepth) {
+          {
+            if (prevActScopeDepth !== actScopeDepth - 1) {
+              error("You seem to have overlapping act() calls, this is not supported. Be sure to await previous act() calls before making a new one. ");
+            }
+            actScopeDepth = prevActScopeDepth;
+          }
+        }
+        function recursivelyFlushAsyncActWork(returnValue, resolve2, reject) {
+          {
+            var queue = ReactCurrentActQueue.current;
+            if (queue !== null) {
+              try {
+                flushActQueue(queue);
+                enqueueTask(function() {
+                  if (queue.length === 0) {
+                    ReactCurrentActQueue.current = null;
+                    resolve2(returnValue);
+                  } else {
+                    recursivelyFlushAsyncActWork(returnValue, resolve2, reject);
+                  }
+                });
+              } catch (error2) {
+                reject(error2);
+              }
+            } else {
+              resolve2(returnValue);
+            }
+          }
+        }
+        var isFlushing = false;
+        function flushActQueue(queue) {
+          {
+            if (!isFlushing) {
+              isFlushing = true;
+              var i = 0;
+              try {
+                for (; i < queue.length; i++) {
+                  var callback = queue[i];
+                  do {
+                    callback = callback(true);
+                  } while (callback !== null);
+                }
+                queue.length = 0;
+              } catch (error2) {
+                queue = queue.slice(i + 1);
+                throw error2;
+              } finally {
+                isFlushing = false;
+              }
+            }
+          }
+        }
+        var createElement$1 = createElementWithValidation;
+        var cloneElement$1 = cloneElementWithValidation;
+        var createFactory = createFactoryWithValidation;
+        var Children = {
+          map: mapChildren,
+          forEach: forEachChildren,
+          count: countChildren,
+          toArray,
+          only: onlyChild
+        };
+        exports.Children = Children;
+        exports.Component = Component;
+        exports.Fragment = REACT_FRAGMENT_TYPE;
+        exports.Profiler = REACT_PROFILER_TYPE;
+        exports.PureComponent = PureComponent;
+        exports.StrictMode = REACT_STRICT_MODE_TYPE;
+        exports.Suspense = REACT_SUSPENSE_TYPE;
+        exports.__SECRET_INTERNALS_DO_NOT_USE_OR_YOU_WILL_BE_FIRED = ReactSharedInternals;
+        exports.act = act;
+        exports.cloneElement = cloneElement$1;
+        exports.createContext = createContext;
+        exports.createElement = createElement$1;
+        exports.createFactory = createFactory;
+        exports.createRef = createRef;
+        exports.forwardRef = forwardRef;
+        exports.isValidElement = isValidElement;
+        exports.lazy = lazy;
+        exports.memo = memo;
+        exports.startTransition = startTransition;
+        exports.unstable_act = act;
+        exports.useCallback = useCallback2;
+        exports.useContext = useContext;
+        exports.useDebugValue = useDebugValue;
+        exports.useDeferredValue = useDeferredValue;
+        exports.useEffect = useEffect2;
+        exports.useId = useId;
+        exports.useImperativeHandle = useImperativeHandle;
+        exports.useInsertionEffect = useInsertionEffect;
+        exports.useLayoutEffect = useLayoutEffect;
+        exports.useMemo = useMemo;
+        exports.useReducer = useReducer;
+        exports.useRef = useRef;
+        exports.useState = useState2;
+        exports.useSyncExternalStore = useSyncExternalStore;
+        exports.useTransition = useTransition;
+        exports.version = ReactVersion;
+        if (typeof __REACT_DEVTOOLS_GLOBAL_HOOK__ !== "undefined" && typeof __REACT_DEVTOOLS_GLOBAL_HOOK__.registerInternalModuleStop === "function") {
+          __REACT_DEVTOOLS_GLOBAL_HOOK__.registerInternalModuleStop(new Error());
+        }
+      })();
+    }
+  }
+});
+
+// node_modules/react/index.js
+var require_react = __commonJS({
+  "node_modules/react/index.js"(exports, module) {
+    "use strict";
+    if (process.env.NODE_ENV === "production") {
+      module.exports = require_react_production_min();
+    } else {
+      module.exports = require_react_development();
+    }
+  }
+});
+
 // server/vercel-handler.ts
 import { createServer } from "node:http";
 
@@ -6086,6 +6086,20 @@ var zoomReady = (c) => Boolean(c.zoom.accountId && c.zoom.clientId && c.zoom.cli
 var recallReady = (c) => Boolean(c.recall.apiKey);
 
 // server/recall.ts
+import { createHmac } from "node:crypto";
+
+// node_modules/ws/wrapper.mjs
+var import_stream = __toESM(require_stream(), 1);
+var import_extension = __toESM(require_extension(), 1);
+var import_permessage_deflate = __toESM(require_permessage_deflate(), 1);
+var import_receiver = __toESM(require_receiver(), 1);
+var import_sender = __toESM(require_sender(), 1);
+var import_subprotocol = __toESM(require_subprotocol(), 1);
+var import_websocket = __toESM(require_websocket(), 1);
+var import_websocket_server = __toESM(require_websocket_server(), 1);
+var wrapper_default = import_websocket.default;
+
+// server/recall.ts
 var REALTIME_MODEL = "gpt-realtime-2.1";
 var VOICE = "marin";
 function voiceSession(instructions) {
@@ -6131,26 +6145,25 @@ async function checkRecall(cfg) {
 function receptionistInstructions(data, conv, slotLabel2, opts = {}) {
   const s = data.settings;
   const client = conv.clientName || "the client";
-  const facts = data.qas.filter((q) => !q.sample || data.qas.every((x) => x.sample)).map((q) => `Q: ${q.question}
-A: ${q.answer}`).join("\n\n").slice(0, 5e3);
-  const rules = data.customRules.filter((r) => r.enabled).map((r) => `- ${r.text}`).join("\n");
+  const facts = data.qas.filter((q) => (!q.sample || data.qas.every((x) => x.sample)) && q.id !== "team-meeting").map((q) => `Q: ${q.question}
+A: ${q.answer}`).join("\n\n").slice(0, 7e3);
+  const about2 = data.docs.filter((d) => d.source !== "Articles").map((d) => `${d.title}:
+${d.text.slice(0, 2500)}`).join("\n\n").slice(0, 7e3);
+  const rules = data.customRules.filter((r) => r.enabled && r.id !== "rule-team-meetings").map((r) => `- ${r.text}`).join("\n");
   const chat = conv.messages.filter((m) => m.from !== "system").slice(-20).map((m) => `${m.from === "client" ? client : "Firm"}: ${m.text.replace(/\s+/g, " ").slice(0, 300)}`).join("\n");
   const arabic = conv.lang === "AR";
-  const named = conv.staffName && conv.staffName.trim().toLowerCase() !== s.assistantName.trim().toLowerCase();
-  const lawyer = named ? conv.staffName : "the lawyer";
+  const lawyer = "our team";
+  const brief = conv.meetingBrief;
   return [
     `You are ${s.assistantName}, the receptionist of ${s.firmName}, a law firm in the UAE. You are on a Zoom call with ${client}, a client, talking out loud.`,
     "",
     "THE CLIENT",
-    `- Name: ${client}. Call booked for ${slotLabel2} (UAE time) with ${lawyer}${named && conv.staffRole ? `, ${conv.staffRole}` : ""}.`,
-    conv.caseDetails ? `- What they told us the matter is about: "${conv.caseDetails.replace(/\s+/g, " ").slice(0, 600)}"` : "",
-    (() => {
-      const route = data.whatsappRoutes.find((r) => r.enabled && r.staffName === conv.staffName);
-      const about2 = [route?.profile, ...(route?.profileFiles ?? []).map((f) => f.text)].filter(Boolean).join(" ").replace(/\s+/g, " ").slice(0, 400);
-      return about2 ? `- About ${lawyer}: ${about2}` : "";
-    })(),
+    `- Name: ${client}. Call booked for ${slotLabel2} (UAE time) with ${lawyer}.`,
+    conv.caseDetails && conv.caseDetails !== brief?.notes?.slice(0, 1e3) && conv.caseDetails !== brief?.agenda?.slice(0, 1e3) ? `- What they told us the matter is about: "${conv.caseDetails.replace(/\s+/g, " ").slice(0, 600)}"` : "",
+    brief?.agenda ? `- Agenda for this meeting: "${brief.agenda.replace(/\s+/g, " ").slice(0, 1200)}"` : "",
+    brief?.notes ? `- What the office noted about ${client} (use it to guide the call, do not read it out): "${brief.notes.replace(/\s+/g, " ").slice(0, 1200)}"` : "",
     `- Read the WhatsApp chat at the end before you speak. If ${client} already said what the matter is about, do not ask again from scratch: mention it ("you mentioned the problem with your landlord...") and ask for the next missing detail. If the chat has no real details yet, simply ask what brings them in today.`,
-    opts.lawyerAway ? `- ${lawyer} is not available to join this call, so you are handling it. Take the full details carefully, answer what you can from the firm information, and tell ${client} that ${lawyer} will review everything and follow up with them on WhatsApp.` : opts.afterHours ? `- It is outside office hours, so ${lawyer} may not be able to join. If nobody from the firm joins, take the details, then tell ${client} that ${lawyer} will have everything and will contact them on WhatsApp during office hours.` : `- ${lawyer} will join shortly. Until then, take the details so ${lawyer} does not have to start from zero.`,
+    opts.lawyerAway ? `- Our team is not available to join this call, so you are handling it. Take the full details carefully, answer what you can from the firm information, and tell ${client} that ${lawyer} will review everything and follow up with them on WhatsApp.` : opts.afterHours ? `- It is outside office hours, so ${lawyer} may not be able to join. If nobody from the firm joins, take the details, then tell ${client} that ${lawyer} will have everything and will contact them on WhatsApp during office hours.` : `- A member of ${lawyer} may join shortly. Until then, take the details so they do not have to start from zero. If nobody joins, finish taking the details and say ${lawyer} will follow up on WhatsApp.`,
     "",
     "HOW TO SOUND HUMAN",
     "- Talk like a friendly, experienced receptionist on the phone, not like a chatbot or a form. Relaxed, warm, unhurried.",
@@ -6164,7 +6177,8 @@ A: ${q.answer}`).join("\n\n").slice(0, 5e3);
     "",
     "WHAT TO FIND OUT (gently, through conversation)",
     `What happened, roughly when, who the other party is, any amounts involved, any deadlines or court dates, and which documents they have (contract, Emirates ID, notices, receipts). When you have the picture, summarise it back in two sentences and ask if you got it right.`,
-    `When ${lawyer} or anyone from ${s.firmName} joins and introduces themselves, give them a quick two or three sentence summary, say goodbye, and then stay silent unless someone speaks to you by name.`,
+    `When someone from ${s.firmName} introduces themselves as a member of the firm, give them a quick two or three sentence summary, say goodbye, and then stay silent unless someone speaks to you by name.`,
+    `- Refer to the firm's people as "our team" and do not name individual staff.`,
     "",
     "RULES",
     "- Never give legal advice, opinions on the outcome or predictions. If asked, say kindly that the lawyer will advise on that.",
@@ -6177,6 +6191,9 @@ ${rules}`,
     facts && `
 FIRM INFORMATION (approved answers; use only these for questions about the firm, fees, documents and process)
 ${facts}`,
+    about2 && `
+MORE ABOUT THE FIRM
+${about2}`,
     chat && `
 THE WHATSAPP CHAT BEFORE THIS CALL
 ${chat}`
@@ -6191,6 +6208,7 @@ var BOT_LABELS = {
   recording_permission_allowed: "In the call, talking",
   recording_permission_denied: "In the call, talking",
   call_ended: "Left the call",
+  recording_done: "Left the call",
   done: "Left the call",
   analysis_done: "Left the call",
   media_expired: "Left the call",
@@ -6207,6 +6225,10 @@ async function botState(cfg, botId) {
     detail: last.code === "fatal" && last.sub_code ? last.sub_code.replace(/_/g, " ") : void 0
   };
 }
+async function botConversation(cfg, botId) {
+  const j = await recallFetch(cfg, `/bot/${encodeURIComponent(botId)}/`, { method: "GET" });
+  return j.metadata?.conversation ?? "";
+}
 async function dismissBot(cfg, botId) {
   const id = encodeURIComponent(botId);
   try {
@@ -6214,6 +6236,103 @@ async function dismissBot(cfg, botId) {
   } catch {
     await recallFetch(cfg, `/bot/${id}/`, { method: "DELETE" });
   }
+}
+var RECALL_WEBHOOK_PATH = "/webhook/recall/";
+function recallWebhookToken(cfg) {
+  return createHmac("sha256", cfg.recall.apiKey).update("almahy-recall-webhook").digest("hex");
+}
+function webhookUrl(cfg) {
+  const domain = process.env.VERCEL_ENV === "production" ? process.env.VERCEL_PROJECT_PRODUCTION_URL : "";
+  const origin = cfg.publicUrl || (domain ? `https://${domain}` : "https://ai.almahy.com");
+  return `${origin}${RECALL_WEBHOOK_PATH}?token=${recallWebhookToken(cfg)}`;
+}
+function fromRecallWebhook(payload) {
+  const p = payload;
+  const bot = p?.data?.bot;
+  if (p?.event !== "participant_events.join" || !bot?.id) return null;
+  const who = p.data?.data?.participant;
+  return { botId: bot.id, convId: bot.metadata?.conversation ?? "", name: who?.name ?? "", isHost: Boolean(who?.is_host) };
+}
+var sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+async function voiceCallId(cfg, botId) {
+  const now = Date.now();
+  const j = await recallFetch(cfg, "/logs", {
+    method: "POST",
+    body: JSON.stringify({
+      filters: { bot_id: { equals: [botId] } },
+      search: "openai_session_created",
+      start_time: now - 6 * 36e5,
+      end_time: now + 6e4,
+      time_order: "desc",
+      limit: 10
+    })
+  });
+  const events = j.events ?? [];
+  return events.find((e) => e.code === "openai_session_created" && /^rtc_/.test(e.call_id ?? ""))?.call_id ?? "";
+}
+async function greetClient(cfg, botId) {
+  if (!cfg.openaiKey) throw new Error("The OpenAI key is missing, so the AI could not greet the client.");
+  let callId = "";
+  for (let i = 0; i < 10 && !callId; i++) {
+    if (i) await sleep(1500);
+    callId = await voiceCallId(cfg, botId);
+  }
+  if (!callId) throw new Error("The AI voice session was not found.");
+  await sleep(2500);
+  const url = `${cfg.openaiBaseUrl.replace(/^http/, "ws")}/realtime?call_id=${encodeURIComponent(callId)}`;
+  return new Promise((resolve2, reject) => {
+    const ws = new wrapper_default(url, { headers: { Authorization: `Bearer ${cfg.openaiKey}` } });
+    let settled = false;
+    const done = (err, spoke = false) => {
+      if (settled) return;
+      settled = true;
+      clearTimeout(timer);
+      ws.close();
+      if (err) reject(err);
+      else resolve2(spoke);
+    };
+    const timer = setTimeout(() => done(new Error("The AI voice session did not answer.")), 1e4);
+    ws.on("open", () => ws.send(JSON.stringify({ type: "response.create" })));
+    ws.on("message", (raw) => {
+      let e;
+      try {
+        e = JSON.parse(String(raw));
+      } catch {
+        return;
+      }
+      if (e.type === "response.created") done(null, true);
+      else if (e.type === "error") {
+        if (e.error?.code === "conversation_already_has_active_response") done(null, false);
+        else done(new Error(`OpenAI: ${e.error?.message ?? "the greeting was refused."}`));
+      }
+    });
+    ws.on("error", (e) => done(e));
+    ws.on("close", () => done(new Error("The AI voice session closed.")));
+  });
+}
+async function botTranscript(cfg, botId) {
+  const j = await recallFetch(cfg, `/bot/${encodeURIComponent(botId)}/`, { method: "GET" });
+  const changes = j.status_changes ?? [];
+  const last = changes[changes.length - 1]?.code;
+  if (!last || !["done", "analysis_done", "media_expired", "fatal"].includes(last)) return null;
+  const recordings = j.recordings ?? [];
+  const lines = [];
+  for (const rec of recordings) {
+    const t = rec.media_shortcuts?.transcript;
+    if (!t) continue;
+    if (t.status?.code === "processing") return null;
+    if (!t.data?.download_url) continue;
+    const r = await fetch(t.data.download_url, { signal: AbortSignal.timeout(2e4) });
+    if (!r.ok) throw new Error(`Recall.ai transcript download failed: ${r.status}.`);
+    const parts = await r.json();
+    for (const part of parts) {
+      const speaker = part.participant?.name || "Someone";
+      for (const w of part.words ?? []) {
+        if (w.text?.trim()) lines.push({ speaker, at: w.start_timestamp?.relative ?? 0, text: w.text.trim() });
+      }
+    }
+  }
+  return lines.sort((a, b) => a.at - b.at);
 }
 async function scheduleReceptionist(cfg, opts) {
   const joinAt = Math.max(opts.startMs - EARLY_JOIN_MS, Date.now() + 3e4);
@@ -6227,6 +6346,15 @@ async function scheduleReceptionist(cfg, opts) {
       // The office Zoom account runs one meeting at a time, so an AI left alone in a call would block the next one.
       automatic_leave: { everyone_left_timeout: 60, noone_joined_timeout: 900, waiting_room_timeout: 1200 },
       metadata: { conversation: opts.convId.slice(0, 200) },
+      recording_config: {
+        // The AI's own voice is written down too, so the transcript holds both sides of the call.
+        include_bot_in_recording: { audio: true },
+        transcript: {
+          provider: { recallai_streaming: { mode: "prioritize_accuracy", language_code: "auto" } },
+          diarization: { use_separate_streams_when_available: true }
+        },
+        ...opts.webhook === false ? {} : { realtime_endpoints: [{ type: "webhook", url: webhookUrl(cfg), events: ["participant_events.join"] }] }
+      },
       output_media: { audio: { kind: "openai", config: { session: voiceSession(opts.instructions) } } }
     })
   });
@@ -6488,7 +6616,18 @@ ${list}
 
 Please reply with the number that suits you, or suggest another time.`;
 }
-function confirmText(slot, joinUrl, lang) {
+function confirmText(slot, joinUrl, lang, receptionist = "") {
+  if (receptionist) {
+    return lang === "AR" ? `\u062A\u0645 \u062A\u0623\u0643\u064A\u062F \u0627\u062C\u062A\u0645\u0627\u0639\u0643 \u0645\u0639 \u0641\u0631\u064A\u0642\u0646\u0627 \u064A\u0648\u0645 ${slot.label} (\u0628\u062A\u0648\u0642\u064A\u062A \u0627\u0644\u0625\u0645\u0627\u0631\u0627\u062A).
+\u0631\u0627\u0628\u0637 \u0627\u0644\u0627\u062C\u062A\u0645\u0627\u0639 \u0639\u0628\u0631 Zoom:
+${joinUrl}
+
+${receptionist} \u0625\u0630\u0627 \u0627\u062D\u062A\u062C\u062A \u0625\u0644\u0649 \u062A\u063A\u064A\u064A\u0631 \u0627\u0644\u0645\u0648\u0639\u062F\u060C \u064A\u0631\u062C\u0649 \u0625\u0639\u0644\u0627\u0645\u0646\u0627.` : `Your meeting with our team is confirmed for ${slot.label} (UAE time).
+Zoom link:
+${joinUrl}
+
+${receptionist} If you need to change the time, just let us know.`;
+  }
   return lang === "AR" ? `\u062A\u0645 \u062A\u0623\u0643\u064A\u062F \u0627\u062C\u062A\u0645\u0627\u0639\u0643 \u0645\u0639 \u0641\u0631\u064A\u0642\u0646\u0627 \u064A\u0648\u0645 ${slot.label} (\u0628\u062A\u0648\u0642\u064A\u062A \u0627\u0644\u0625\u0645\u0627\u0631\u0627\u062A).
 \u0631\u0627\u0628\u0637 \u0627\u0644\u0627\u062C\u062A\u0645\u0627\u0639 \u0639\u0628\u0631 Zoom:
 ${joinUrl}
@@ -6679,17 +6818,17 @@ async function callProvider(cfg, provider, model, messages, agentId) {
 }
 
 // server/whatsapp.ts
-import { createHmac as createHmac3 } from "node:crypto";
+import { createHmac as createHmac4 } from "node:crypto";
 
 // server/greenapi.ts
-import { createHmac as createHmac2 } from "node:crypto";
+import { createHmac as createHmac3 } from "node:crypto";
 
 // server/chatFiles.ts
 import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { join as join2 } from "node:path";
 
 // server/imagekit.ts
-import { createHmac } from "node:crypto";
+import { createHmac as createHmac2 } from "node:crypto";
 var imageKitReady = (c) => Boolean(c.imagekit.privateKey && c.imagekit.urlEndpoint);
 var authHeader = (privateKey) => `Basic ${Buffer.from(`${privateKey}:`).toString("base64")}`;
 var endpointOf = (url) => url.replace(/\/+$/, "");
@@ -6725,7 +6864,7 @@ function signedUrl(cfg, filePath, expireSeconds = 300, query = "") {
   const endpoint = `${endpointOf(cfg.imagekit.urlEndpoint)}/`;
   const path = filePath.replace(/^\/+/, "") + (query ? `?${query}` : "");
   const expiry = Math.floor(Date.now() / 1e3) + expireSeconds;
-  const signature = createHmac("sha1", cfg.imagekit.privateKey).update(`${path}${expiry}`).digest("hex");
+  const signature = createHmac2("sha1", cfg.imagekit.privateKey).update(`${path}${expiry}`).digest("hex");
   return `${endpoint}${path}${query ? "&" : "?"}ik-t=${expiry}&ik-s=${signature}`;
 }
 async function downloadImageKit(cfg, filePath) {
@@ -6931,17 +7070,17 @@ async function greenState(cfg) {
 }
 var GREEN_WEBHOOK_PATH = "/webhook/greenapi";
 function greenWebhookToken(cfg) {
-  return createHmac2("sha256", cfg.greenApi.token).update(`almahy-webhook:${cfg.greenApi.idInstance}`).digest("hex");
+  return createHmac3("sha256", cfg.greenApi.token).update(`almahy-webhook:${cfg.greenApi.idInstance}`).digest("hex");
 }
 async function setGreenWebhook(cfg, origin, force = false) {
-  const webhookUrl = `${origin.replace(/\/+$/, "")}${GREEN_WEBHOOK_PATH}`;
+  const webhookUrl2 = `${origin.replace(/\/+$/, "")}${GREEN_WEBHOOK_PATH}`;
   const webhookUrlToken = `Bearer ${greenWebhookToken(cfg)}`;
   if (!force) {
     const s = await green(cfg, "getSettings");
     const sameToken = !s?.webhookUrlToken || s.webhookUrlToken.endsWith(greenWebhookToken(cfg));
     if (s?.webhookUrl?.endsWith(GREEN_WEBHOOK_PATH) && sameToken && s?.incomingWebhook === "yes") return;
   }
-  await green(cfg, "setSettings", { body: { webhookUrl, webhookUrlToken, incomingWebhook: "yes" } });
+  await green(cfg, "setSettings", { body: { webhookUrl: webhookUrl2, webhookUrlToken, incomingWebhook: "yes" } });
 }
 async function prepare(cfg) {
   const s = await green(cfg, "getSettings");
@@ -6999,7 +7138,7 @@ function toIncoming(n) {
     file: kind ? { name: fileName, mime: mime || (kind === "pdf" ? "application/pdf" : kind === "video" ? "video/mp4" : "image/jpeg"), kind, downloadUrl: fileData?.downloadUrl } : void 0
   };
 }
-var sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+var sleep2 = (ms) => new Promise((r) => setTimeout(r, ms));
 var QUIET_MS = 0;
 function merge(msgs) {
   const last = msgs[msgs.length - 1];
@@ -7038,7 +7177,7 @@ function startGreenListener(getCfg, onMessage, log) {
       const cfg = getCfg();
       if (!greenReady(cfg)) {
         prepared = "";
-        await sleep(5e3);
+        await sleep2(5e3);
         continue;
       }
       const account = `${cfg.greenApi.apiUrl}|${cfg.greenApi.idInstance}`;
@@ -7048,7 +7187,7 @@ function startGreenListener(getCfg, onMessage, log) {
             const note = "WhatsApp messages are answered by the live website.";
             if (lastError !== note) log("info", note);
             lastError = note;
-            await sleep(6e4);
+            await sleep2(6e4);
             continue;
           }
           prepared = account;
@@ -7074,12 +7213,12 @@ function startGreenListener(getCfg, onMessage, log) {
       } catch (e) {
         const text = e.message;
         if (text.includes("error 408")) {
-          await sleep(2e3);
+          await sleep2(2e3);
           continue;
         }
         if (text !== lastError) log("warning", text);
         lastError = text;
-        await sleep(5e3);
+        await sleep2(5e3);
       }
     }
   })();
@@ -7089,7 +7228,7 @@ function startGreenListener(getCfg, onMessage, log) {
 var lineReady = (cfg, lineId) => lineId === GREEN_LINE ? greenReady(cfg) : Boolean(cfg.whatsapp.token);
 function verifySignature(cfg, raw, header) {
   if (!cfg.whatsapp.appSecret || !header) return false;
-  const expected = "sha256=" + createHmac3("sha256", cfg.whatsapp.appSecret).update(raw).digest("hex");
+  const expected = "sha256=" + createHmac4("sha256", cfg.whatsapp.appSecret).update(raw).digest("hex");
   return safeEqual(expected, header);
 }
 function parseWebhook(body) {
@@ -7915,7 +8054,7 @@ async function createMeeting(cfg, topic, localStart, minutes, openRoom = false, 
       timezone: "Asia/Dubai",
       duration: minutes,
       settings: {
-        ...openRoom ? { join_before_host: true, jbh_time: 5, waiting_room: false, mute_upon_entry: false } : { join_before_host: false, waiting_room: true, mute_upon_entry: true },
+        ...openRoom ? { join_before_host: true, jbh_time: 0, waiting_room: false, mute_upon_entry: false } : { join_before_host: false, waiting_room: true, mute_upon_entry: true },
         // AI Companion writes the summary for the host; it needs a paid Zoom plan.
         ...aiSummary2 ? { auto_start_meeting_summary: true, who_will_receive_summary: 1 } : {}
       }
@@ -9097,7 +9236,8 @@ var DEFAULT_SETTINGS = {
   autoReplyMode: "all",
   aiHandlesSensitive: true,
   autoBook: true,
-  zoomVoiceAgent: false,
+  zoomVoiceAgent: true,
+  receptionistVersion: 1,
   lawyerApproval: true,
   approvalWaitMin: 5,
   autoLearn: true,
@@ -9188,6 +9328,11 @@ var DEFAULT_DATA = {
   testCount: 0,
   exported: false
 };
+function mergeSettings(saved) {
+  const merged = { ...DEFAULT_SETTINGS, ...saved ?? {} };
+  if (!saved?.receptionistVersion) merged.zoomVoiceAgent = true;
+  return merged;
+}
 function syncStaffPhone(route, phone = route.staffPhone ?? "") {
   const next = phone.trim();
   const previousNumbers = [route.staffPhone, route.whatsappNumber].map((value) => (value || "").trim()).filter((value, index, all) => value && value !== next && all.indexOf(value) === index);
@@ -9471,7 +9616,7 @@ function candidatesFor(data) {
       kind: "example"
     });
   }
-  return out;
+  return data.settings.zoomVoiceAgent ? out.filter((c) => c.id !== "team-meeting" && c.id !== "ex-team-2") : out;
 }
 function replyLanguage(message, style, data) {
   if (data.settings.mirrorStyle === false) return /[\u0600-\u06FF]/.test(message) ? "AR" : "EN";
@@ -9657,14 +9802,14 @@ function exampleLines(d) {
   if (!d.examples?.length) return [];
   return [
     `EXAMPLES OF HOW THE FIRM TALKS (copy this voice, length and warmth; do not copy the facts into other answers)`,
-    ...d.examples.slice(0, 20).map((x) => `Client: ${x.client}
+    ...d.examples.filter((x) => !(d.settings.zoomVoiceAgent && x.id === "ex-team-2")).slice(0, 20).map((x) => `Client: ${x.client}
 Reply: ${x.reply}`),
     ``
   ];
 }
 function buildSystemPrompt(d) {
   const s = d.settings;
-  const rules = d.customRules.filter((r) => r.enabled).map((r) => `- ${r.text}`);
+  const rules = d.customRules.filter((r) => r.enabled && !(s.zoomVoiceAgent && r.id === "rule-team-meetings")).map((r) => `- ${r.text}`);
   const realQas = d.qas.filter((q) => !q.sample);
   const qasToInclude = realQas.length > 0 ? realQas : d.qas;
   const qaBlock = qasToInclude.map(qaPromptText).join("\n\n");
@@ -10329,16 +10474,6 @@ var Storage = class {
   }
 };
 
-// node_modules/ws/wrapper.mjs
-var import_stream = __toESM(require_stream(), 1);
-var import_extension = __toESM(require_extension(), 1);
-var import_permessage_deflate = __toESM(require_permessage_deflate(), 1);
-var import_receiver = __toESM(require_receiver(), 1);
-var import_sender = __toESM(require_sender(), 1);
-var import_subprotocol = __toESM(require_subprotocol(), 1);
-var import_websocket = __toESM(require_websocket(), 1);
-var import_websocket_server = __toESM(require_websocket_server(), 1);
-
 // server/realtime.ts
 var LIVE_PATH = "/api/ws";
 function createLive(source) {
@@ -10561,7 +10696,7 @@ function passages(doc) {
 }
 function retrieveContext(message, data) {
   const q = clientConcepts(message, data);
-  const real = data.qas.filter((x) => !x.sample);
+  const real = data.qas.filter((x) => !x.sample && !(data.settings.zoomVoiceAgent && x.id === "team-meeting"));
   const sourceQas = real.length > 0 ? real : data.qas;
   let qas = sourceQas;
   if (sourceQas.length > ALL_QA_LIMIT) {
@@ -10602,7 +10737,7 @@ function retrieveContext(message, data) {
 }
 function buildAiPrompt(data, ctx, style, opts = {}) {
   const s = data.settings;
-  const rules = data.customRules.filter((r) => r.enabled).map((r) => `- ${r.text}`);
+  const rules = data.customRules.filter((r) => r.enabled && !(s.zoomVoiceAgent && r.id === "rule-team-meetings")).map((r) => `- ${r.text}`);
   const knowledgeQa = ctx.qas.map((qa) => {
     if (!style) return qaPromptText(qa);
     const lang = s.mirrorStyle === false ? qa.lang : style.replyLang;
@@ -10651,7 +10786,7 @@ ${c.text}`).join("\n\n");
     `- Speak as the firm ("we", "our team"). Do not say "the website says" or "the firm states".`,
     `- If the client only says "help", "info" or something equally vague and the conversation gives no topic, ask what they need help with. Do not guess a service.`,
     `- If the client asks about the status of their own case and no case facts are given, say our team will check and get back to them. Never ask the client to hold on or wait for you.`,
-    `- Every meeting, call or consultation is between the client and the firm's own people. Always describe it as a meeting with "our team" (Arabic: "\u0641\u0631\u064A\u0642\u0646\u0627"). Never say or imply that you, an AI or an assistant will attend or host it. If asked who will be there, say a member of our team will meet them.`,
+    s.zoomVoiceAgent ? `- Describe meetings and calls as being with "our team" (Arabic: "\u0641\u0631\u064A\u0642\u0646\u0627"). If asked who will be there, say our AI assistant welcomes the client at the start of the Zoom call and takes their details, and our team follows up.` : `- Every meeting, call or consultation is between the client and the firm's own people. Always describe it as a meeting with "our team" (Arabic: "\u0641\u0631\u064A\u0642\u0646\u0627"). Never say or imply that you, an AI or an assistant will attend or host it. If asked who will be there, say a member of our team will meet them.`,
     `- If the client asks for a meeting or consultation, warmly offer to arrange one with our team and ask which day and time work best for them.`,
     opts.offerCall ? `- Whenever the client needs a lawyer personally (advice on their own case, chances of winning, what they should do, a complicated or urgent matter), end your reply by offering a call with our team, in the client's language, for example: "If you like, I can set up a Zoom call with our team right now so you can talk it through. Would that help?" (Arabic: "\u0625\u0630\u0627 \u0623\u062D\u0628\u0628\u062A\u060C \u0623\u0633\u062A\u0637\u064A\u0639 \u062A\u0631\u062A\u064A\u0628 \u0645\u0643\u0627\u0644\u0645\u0629 Zoom \u0645\u0639 \u0641\u0631\u064A\u0642\u0646\u0627 \u0627\u0644\u0622\u0646. \u0647\u0644 \u064A\u0646\u0627\u0633\u0628\u0643 \u0630\u0644\u0643\u061F"). Keep the words "Zoom call" and "right now" (or "\u0645\u0643\u0627\u0644\u0645\u0629 Zoom" and "\u0627\u0644\u0622\u0646").` : "",
     ...opts.allowSensitive ? [
@@ -10758,8 +10893,22 @@ var PENDING_SLOT_HOURS = 48;
 var SUMMARY_WAIT_MS = 5 * 6e4;
 var SUMMARY_RETRY_MS = 10 * 6e4;
 var SUMMARY_GIVE_UP_MS = 48 * 36e5;
+var RECORD_RETRY_MS = 6e4;
+function transcriptText(lines) {
+  const turns = [];
+  for (const l of lines) {
+    const prev = turns[turns.length - 1];
+    if (prev && prev.speaker === l.speaker) prev.text += ` ${l.text}`;
+    else turns.push({ ...l });
+  }
+  const clock = (t) => {
+    const sec = Math.floor(t);
+    return `${Math.floor(sec / 60)}:${String(sec % 60).padStart(2, "0")}`;
+  };
+  return turns.map((t) => `[${clock(t.at)}] ${t.speaker}: ${t.text}`).join("\n");
+}
 var mid = () => `m-${Date.now().toString(36)}${Math.random().toString(36).slice(2, 7)}`;
-var sleep2 = (ms) => new Promise((r) => setTimeout(r, ms));
+var sleep3 = (ms) => new Promise((r) => setTimeout(r, ms));
 function recentReplyLimit(conv) {
   const hourAgo = Date.now() - 36e5;
   const sent = conv.messages.filter((m) => m.from === "ai" && m.delivered !== false && Date.parse(m.at) > hourAgo).length;
@@ -10808,13 +10957,14 @@ function lawyerAnswer(text) {
 }
 function withDefaults(data) {
   if (!data) return DEFAULT_DATA;
+  const settings = mergeSettings(data.settings);
   return {
     ...DEFAULT_DATA,
     ...data,
     glossary: data.glossary ?? [],
     examples: data.examples ?? [],
     whatsappRoutes: syncStaffNumbers(data.whatsappRoutes ?? []),
-    settings: { ...DEFAULT_SETTINGS, ...data.settings ?? {} }
+    settings
   };
 }
 function reusableReason(text, clientName) {
@@ -10956,7 +11106,7 @@ var Autopilot = class {
       const held = green2 ? greenAllow(conv.clientPhone) || recentReplyLimit(conv) : "";
       const delay = Math.max(0, Math.min(30, data.settings.replyDelaySec || 0));
       const waitMs = delay * 1e3;
-      if (!held && waitMs) await sleep2(waitMs);
+      if (!held && waitMs) await sleep3(waitMs);
       if (held) {
         delivered = false;
         failure = `Held back for safety: ${held}. Please answer this client yourself.`;
@@ -11113,6 +11263,15 @@ ${list}`).catch(() => void 0);
     }
     if (asksWhoAttends(text)) {
       const booked = Boolean(conv.approval || activeMeeting(conv) || conv.pendingSlots?.length || conv.awaitingDetails);
+      if (s.zoomVoiceAgent && recallReady(this.getCfg())) {
+        await this.reply(
+          conv,
+          lang === "AR" ? `\u0633\u064A\u0633\u062A\u0642\u0628\u0644\u0643 \u0645\u0633\u0627\u0639\u062F\u0646\u0627 \u0627\u0644\u0630\u0643\u064A \u0641\u064A \u0628\u062F\u0627\u064A\u0629 \u0627\u0644\u0645\u0643\u0627\u0644\u0645\u0629 \u0644\u064A\u0623\u062E\u0630 \u062A\u0641\u0627\u0635\u064A\u0644 \u0645\u0648\u0636\u0648\u0639\u0643\u060C \u062B\u0645 \u064A\u062A\u0627\u0628\u0639 \u0645\u0639\u0643 \u0641\u0631\u064A\u0642\u0646\u0627 \u0641\u064A ${s.firmName}.${booked ? "" : " \u0647\u0644 \u062A\u062D\u0628 \u0623\u0646 \u0623\u0631\u062A\u0628 \u0644\u0643 \u0645\u0643\u0627\u0644\u0645\u0629\u061F"}` : `Our AI assistant will welcome you at the start of the call and take the details of your matter, and our team at ${s.firmName} will follow up with you.${booked ? "" : " Would you like me to arrange a call?"}`,
+          "scheduling",
+          data
+        );
+        return;
+      }
       await this.reply(
         conv,
         lang === "AR" ? `\u0633\u064A\u0643\u0648\u0646 \u0627\u0644\u0627\u062C\u062A\u0645\u0627\u0639 \u0645\u0639 \u0623\u062D\u062F \u0623\u0639\u0636\u0627\u0621 \u0641\u0631\u064A\u0642\u0646\u0627 \u0641\u064A ${s.firmName}.${booked ? "" : " \u0647\u0644 \u062A\u062D\u0628 \u0623\u0646 \u0623\u0631\u062A\u0628 \u0644\u0643 \u0627\u062C\u062A\u0645\u0627\u0639\u0627\u064B \u0645\u0639 \u0641\u0631\u064A\u0642\u0646\u0627\u061F"}` : `Your meeting will be with a member of our team at ${s.firmName}.${booked ? "" : " Would you like me to arrange a meeting with our team?"}`,
@@ -11389,14 +11548,14 @@ ${conv.zoomJoinUrl}`,
       await this.tellStaff(conv, data, `Meeting requested, automatic booking failed (${e.message}).`);
     }
   }
-  /** "Can we meet now?": books a Zoom call with the team starting in about two minutes, during working hours only. */
+  /** "Can we meet now?": books a Zoom call starting in about two minutes. Outside working hours only with the AI receptionist. */
   async bookNow(conv, data) {
     const cfg = this.getCfg();
     const s = data.settings;
     if (!s.autoBook || !(conv.test || zoomReady(cfg))) return false;
     const { slot, inHours } = instantSlot(s, conv.lang);
-    if (!inHours) return false;
-    await this.requestCall(conv, data, slot, { instant: true, afterHours: false });
+    if (!inHours && !(s.zoomVoiceAgent && recallReady(cfg))) return false;
+    await this.requestCall(conv, data, slot, { instant: true, afterHours: !inHours });
     return true;
   }
   /** Asks the lawyer on WhatsApp to accept the call before the Zoom link is created; see resolveApproval. */
@@ -11441,11 +11600,11 @@ ${conv.zoomJoinUrl}`,
     if (details) lines.push(`Case: ${details.slice(0, 500)}`);
     lines.push(
       "",
-      `Reply YES ${code} to take the call, or NO ${code} if you can't. With no reply in ${wait} minutes, the client is told the team will contact them.`
+      `Reply YES ${code} to take the call, or NO ${code} if you can't. With no reply in ${wait} minutes, ${s.zoomVoiceAgent && recallReady(this.getCfg()) ? "the AI receptionist takes the call and you get the notes." : "the client is told the team will contact them."}`
     );
     await this.tellStaff(conv, data, lines.join("\n"));
   }
-  /** The lawyer accepted or declined the call, or did not answer in time. Only an accepted call gets a Zoom meeting. */
+  /** The lawyer accepted or declined the call, or did not answer in time. Unaccepted calls go to the AI receptionist. */
   async resolveApproval(convId, decision, via) {
     return this.withLock(convId, async () => {
       const cfg = this.getCfg();
@@ -11457,16 +11616,22 @@ ${conv.zoomJoinUrl}`,
       const data = await this.training();
       const who = conv.clientName || `+${conv.clientPhone}`;
       const away = decision !== "approve";
+      const aiTakes = away && data.settings.zoomVoiceAgent && recallReady(cfg);
+      const instead = aiTakes ? " The AI receptionist takes the call instead." : "";
       this.push(conv, {
         from: "system",
-        text: decision === "approve" ? `${conv.staffName} accepted the Zoom call ${via}.` : decision === "decline" ? `${conv.staffName} declined the Zoom call ${via}.` : `${conv.staffName} did not answer within ${data.settings.approvalWaitMin} minutes.`
+        text: decision === "approve" ? `${conv.staffName} accepted the Zoom call ${via}.` : decision === "decline" ? `${conv.staffName} declined the Zoom call ${via}.${instead}` : `${conv.staffName} did not answer within ${data.settings.approvalWaitMin} minutes.${instead}`
       });
-      let { slot, instant } = req;
+      let { slot, instant, afterHours } = req;
       if (Date.parse(slot.start) < Date.now() + 6e4) {
-        slot = instantSlot(data.settings, conv.lang).slot;
+        const now = instantSlot(data.settings, conv.lang);
+        slot = now.slot;
         instant = true;
+        afterHours = !now.inHours;
       }
-      if (away) {
+      if (aiTakes) {
+        await this.book(conv, data, slot, { instant, afterHours, lawyerAway: true });
+      } else if (away) {
         await this.reply(
           conv,
           conv.lang === "AR" ? "\u0641\u0631\u064A\u0642\u0646\u0627 \u063A\u064A\u0631 \u0645\u062A\u0627\u062D \u0644\u0645\u0643\u0627\u0644\u0645\u0629 \u0627\u0644\u0622\u0646. \u0644\u062F\u064A\u0647\u0645 \u062A\u0641\u0627\u0635\u064A\u0644 \u0645\u0648\u0636\u0648\u0639\u0643 \u0648\u0633\u064A\u062A\u0648\u0627\u0635\u0644\u0648\u0646 \u0645\u0639\u0643 \u0647\u0646\u0627 \u0642\u0631\u064A\u0628\u0627\u064B \u0644\u062A\u0631\u062A\u064A\u0628 \u0645\u0648\u0639\u062F \u0645\u0646\u0627\u0633\u0628." : "Our team isn't available for a call right now. They have your details and will contact you here shortly to arrange a time.",
@@ -11483,7 +11648,7 @@ ${conv.zoomJoinUrl}`,
       return conv;
     });
   }
-  /** Call requests nobody answered in time are closed and handed to the team. */
+  /** Call requests nobody answered in time are resolved. */
   async expireApprovals() {
     const now = Date.now();
     for (const c of await this.db.listConversations()) {
@@ -11500,6 +11665,7 @@ ${conv.zoomJoinUrl}`,
       const conv = await this.db.getConversation(convId);
       if (!conv) throw new Error("Conversation not found.");
       if (!conv.test && !zoomReady(cfg)) throw new Error("Connect Zoom on the Connections page first.");
+      if (opts.ai && !recallReady(cfg)) throw new Error("Connect Recall.ai on the Connections page first, or untick the AI receptionist.");
       const data = await this.training();
       const s = data.settings;
       let slot;
@@ -11513,7 +11679,7 @@ ${conv.zoomJoinUrl}`,
       } else {
         slot = instantSlot(s, conv.lang).slot;
       }
-      await this.book(conv, data, slot, { instant: !opts.startMs, manual: true });
+      await this.book(conv, data, slot, { instant: !opts.startMs, manual: true, ai: opts.ai });
       await this.db.putConversation(conv);
       this.sheets.logConversation(cfg, conv);
       return conv;
@@ -11524,9 +11690,10 @@ ${conv.zoomJoinUrl}`,
     return draftMeeting(this.getCfg(), await this.training(), await this.db.listConversations(), text, previous);
   }
   /** Meetings page: creates the Zoom meeting staff confirmed. */
-  async createPlannedMeeting(raw, sendWhatsApp) {
+  async createPlannedMeeting(raw, sendWhatsApp, ai) {
     const cfg = this.getCfg();
     if (!zoomReady(cfg)) throw new Error("Connect Zoom on the Connections page first.");
+    if (ai && !recallReady(cfg)) throw new Error("Connect Recall.ai on the Connections page first, or untick the AI receptionist.");
     const data = await this.training();
     const d = cleanDraft(raw, data);
     if (!d.clientName) throw new Error("Add the client\u2019s name.");
@@ -11567,7 +11734,7 @@ ${conv.zoomJoinUrl}`,
       };
       const brief = { title: d.title || `Meeting with ${d.clientName}`, agenda: d.agenda, notes: d.notes };
       const before = conv.messages.length;
-      await this.book(conv, data, slot, { manual: true, brief, quiet: !sendWhatsApp });
+      await this.book(conv, data, slot, { manual: true, brief, quiet: !sendWhatsApp, ai });
       conv.approval = void 0;
       conv.awaitingDetails = void 0;
       await this.db.putConversation(conv);
@@ -11585,6 +11752,8 @@ ${conv.zoomJoinUrl}`,
     const minutes = Math.round((Date.parse(slot.end) - Date.parse(slot.start)) / 6e4);
     const who = conv.clientName || `+${conv.clientPhone}`;
     const lang = conv.lang;
+    const receptionist = (opts.ai ?? s.zoomVoiceAgent) && recallReady(cfg);
+    let agentNote = "";
     try {
       let joinUrl = "https://zoom.us/j/0000000000 (test booking: nothing was created)";
       if (!conv.test) {
@@ -11597,7 +11766,7 @@ ${conv.zoomJoinUrl}`,
           `${s.firmName}: ${opts.brief?.title || `consultation with ${who}`}`,
           uaeLocalIso(Date.parse(slot.start)),
           minutes,
-          false,
+          receptionist,
           opts.brief?.agenda ?? ""
         );
         joinUrl = meeting.joinUrl;
@@ -11608,6 +11777,8 @@ ${conv.zoomJoinUrl}`,
         conv.zoomJoinUrl = joinUrl;
         conv.meetingSummary = meeting.aiSummary ? "pending" : void 0;
         conv.summaryCheckedAt = void 0;
+        conv.meetingRecord = void 0;
+        conv.recallGreeted = void 0;
         const calendarId = conv.calendarId || cfg.google.calendarId;
         if (googleReady(cfg) && calendarId) await createEvent(cfg, calendarId, {
           summary: `Client meeting: ${who}`,
@@ -11626,10 +11797,22 @@ ${opts.brief.notes}` : ""}`,
           end: uaeLocalIso(Date.parse(slot.end)),
           location: joinUrl
         });
+        conv.meetingBrief = opts.brief;
+        if (receptionist) {
+          try {
+            await this.sendReceptionist(conv, data, Date.parse(slot.start), slot.label, opts);
+            conv.meetingSummary = void 0;
+            agentNote = "AI receptionist booked to join the call";
+          } catch (e) {
+            this.push(conv, { from: "system", text: `The AI receptionist could not be booked for this call: ${e.message}` });
+            await this.db.log({ level: "warning", text: `AI receptionist not booked: ${e.message}`, convId: conv.id });
+          }
+        }
       } else {
         conv.meetingStartsAt = slot.start;
         conv.meetingEndsAt = slot.end;
         conv.zoomJoinUrl = joinUrl;
+        if (receptionist) agentNote = "Test chat: the AI receptionist would join the call";
       }
       conv.meetingBrief = opts.brief;
       conv.pendingSlots = void 0;
@@ -11647,7 +11830,15 @@ ${joinUrl}${briefText ? `
 ${briefText}` : ""}`
         });
       }
-      const nowText = !opts.instant ? "" : lang === "AR" ? `\u064A\u0645\u0643\u0646\u0643 \u0627\u0644\u0627\u0646\u0636\u0645\u0627\u0645 \u0625\u0644\u0649 \u0627\u062C\u062A\u0645\u0627\u0639 Zoom \u0645\u0639 \u0641\u0631\u064A\u0642\u0646\u0627 \u0627\u0644\u0622\u0646:
+      const alone = opts.lawyerAway || opts.afterHours;
+      const aiText = lang === "AR" ? `\u0633\u064A\u0633\u062A\u0642\u0628\u0644\u0643 \u0645\u0633\u0627\u0639\u062F\u0646\u0627 \u0627\u0644\u0630\u0643\u064A ${opts.instant ? "\u062E\u0644\u0627\u0644 \u062F\u0642\u064A\u0642\u0629" : "\u0641\u064A \u0628\u062F\u0627\u064A\u0629 \u0627\u0644\u0627\u062C\u062A\u0645\u0627\u0639"} \u0644\u064A\u0623\u062E\u0630 \u062A\u0641\u0627\u0635\u064A\u0644 \u0645\u0648\u0636\u0648\u0639\u0643\u060C ${alone ? "\u0648\u0633\u064A\u062A\u0627\u0628\u0639 \u0645\u0639\u0643 \u0641\u0631\u064A\u0642\u0646\u0627 \u0639\u0644\u0649 \u0648\u0627\u062A\u0633\u0627\u0628." : "\u0648\u064A\u0645\u0643\u0646 \u0644\u0623\u062D\u062F \u0623\u0639\u0636\u0627\u0621 \u0641\u0631\u064A\u0642\u0646\u0627 \u0627\u0644\u0627\u0646\u0636\u0645\u0627\u0645 \u0625\u0644\u064A\u0643."}` : `Our AI assistant will welcome you ${opts.instant ? "within a minute" : "when the call starts"} and take the details of your matter, and ${alone ? "our team will follow up with you on WhatsApp." : "a member of our team may join you."}`;
+      const nowText = !opts.instant ? "" : agentNote ? lang === "AR" ? `\u064A\u0645\u0643\u0646\u0643 \u0627\u0644\u0627\u0646\u0636\u0645\u0627\u0645 \u0625\u0644\u0649 \u0627\u062C\u062A\u0645\u0627\u0639 Zoom \u0627\u0644\u0622\u0646:
+${joinUrl}
+
+${aiText}` : `You can join the Zoom call now:
+${joinUrl}
+
+${aiText}` : lang === "AR" ? `\u064A\u0645\u0643\u0646\u0643 \u0627\u0644\u0627\u0646\u0636\u0645\u0627\u0645 \u0625\u0644\u0649 \u0627\u062C\u062A\u0645\u0627\u0639 Zoom \u0645\u0639 \u0641\u0631\u064A\u0642\u0646\u0627 \u0627\u0644\u0622\u0646:
 ${joinUrl}
 
 \u0623\u0628\u0644\u063A\u0646\u0627 \u0641\u0631\u064A\u0642\u0646\u0627 \u0648\u0633\u064A\u0646\u0636\u0645 \u0625\u0644\u064A\u0643 \u0623\u062D\u062F \u0623\u0639\u0636\u0627\u0626\u0647 \u0641\u064A \u0623\u0642\u0631\u0628 \u0648\u0642\u062A.` : `You can join the Zoom call with our team now:
@@ -11657,10 +11848,10 @@ We have let our team know, and a member of the team will join you as soon as pos
       if (!opts.quiet) {
         await this.reply(
           conv,
-          nowText || confirmText(slot, joinUrl, lang),
+          nowText || confirmText(slot, joinUrl, lang, agentNote ? aiText : ""),
           "scheduling",
           data,
-          opts.manual ? "Meeting created from the dashboard" : "Meeting booked automatically"
+          [opts.manual ? "Meeting created from the dashboard" : "Meeting booked automatically", agentNote].filter(Boolean).join(" \xB7 ")
         );
       }
       await this.db.log({ level: "success", text: `Meeting booked: ${who} with ${conv.staffName}, ${slot.label}.`, convId: conv.id });
@@ -11668,7 +11859,7 @@ We have let our team know, and a member of the team will join you as soon as pos
       await this.tellStaff(
         conv,
         data,
-        `${opts.instant && !opts.manual ? "URGENT: the client asked to talk NOW. Zoom call starting" : "New meeting booked for"} ${slot.label} (UAE). Zoom: ${joinUrl}${briefText && conv.staffPhone ? `
+        `${opts.instant && !opts.manual ? "URGENT: the client asked to talk NOW. Zoom call starting" : "New meeting booked for"} ${slot.label} (UAE). Zoom: ${joinUrl}${conv.recallBotId ? "\nThe AI receptionist joins first and takes the details; join when you are ready." : ""}${briefText && conv.staffPhone ? `
 
 ${briefText.slice(0, 1200)}` : ""}`
       );
@@ -11684,6 +11875,156 @@ ${briefText.slice(0, 1200)}` : ""}`
       await this.db.log({ level: "error", text: `Booking failed: ${e.message}`, convId: conv.id });
       await this.tellStaff(conv, data, `Booking for ${slot.label} failed (${e.message}). Please book manually.`);
     }
+  }
+  async sendReceptionist(conv, data, startMs, label, opts = {}) {
+    conv.recallBotId = await scheduleReceptionist(this.getCfg(), {
+      meetingUrl: conv.zoomJoinUrl ?? "",
+      startMs,
+      botName: `${data.settings.assistantName} (AI)`,
+      instructions: receptionistInstructions(data, conv, label, { afterHours: opts.afterHours, lawyerAway: opts.lawyerAway }),
+      convId: conv.id
+    });
+    conv.recallGreeted = void 0;
+    conv.meetingRecord = { status: "pending" };
+  }
+  /** Meetings page: sends the AI receptionist into a meeting that was booked without it. */
+  async addReceptionist(convId, existingBotId) {
+    return this.withLock(convId, async () => {
+      const cfg = this.getCfg();
+      if (!recallReady(cfg)) throw new Error("Connect Recall.ai on the Connections page first.");
+      const conv = await this.db.getConversation(convId);
+      if (!conv?.zoomJoinUrl || !conv.meetingEndsAt) throw new Error("Meeting not found.");
+      if (Date.parse(conv.meetingEndsAt) < Date.now()) throw new Error("This meeting has ended.");
+      if (conv.recallBotId) {
+        const state = await botState(cfg, conv.recallBotId).catch(() => null);
+        if (state && !["call_ended", "recording_done", "done", "analysis_done", "media_expired", "fatal"].includes(state.code)) return conv;
+      }
+      if (existingBotId) {
+        if (await botConversation(cfg, existingBotId) !== conv.id) throw new Error("That AI receptionist belongs to another meeting.");
+        conv.recallBotId = existingBotId;
+        conv.recallGreeted = existingBotId;
+        conv.meetingRecord = { status: "pending" };
+      } else {
+        const startMs = conv.meetingStartsAt ? Date.parse(conv.meetingStartsAt) : Date.now();
+        await this.sendReceptionist(conv, await this.training(), startMs, slotLabel(startMs, conv.lang));
+      }
+      conv.meetingSummary = void 0;
+      this.push(conv, { from: "system", text: "The AI receptionist was sent to this Zoom meeting." });
+      await this.db.putConversation(conv);
+      return conv;
+    });
+  }
+  greeting = /* @__PURE__ */ new Set();
+  /** Someone joined a Zoom call with the AI receptionist: the AI speaks first. */
+  async receptionistJoin(join4) {
+    const cfg = this.getCfg();
+    const data = await this.training();
+    if (join4.name === `${data.settings.assistantName} (AI)`.slice(0, 100)) return;
+    if (this.greeting.has(join4.botId)) return;
+    this.greeting.add(join4.botId);
+    const test = join4.convId === "receptionist-test";
+    if (!test) {
+      const claimed = await this.withLock(join4.convId, async () => {
+        const conv = await this.db.getConversation(join4.convId);
+        if (!conv || conv.recallBotId !== join4.botId || conv.recallGreeted === join4.botId) return false;
+        conv.recallGreeted = join4.botId;
+        await this.db.putConversation(conv);
+        return true;
+      });
+      if (!claimed) return;
+      await this.db.flush();
+    }
+    try {
+      await greetClient(cfg, join4.botId);
+    } catch (e) {
+      await this.db.log({
+        level: "warning",
+        text: `The AI receptionist could not greet the client first: ${e.message}`,
+        convId: test ? void 0 : join4.convId
+      });
+    }
+  }
+  recording = false;
+  /** Saves the transcript and AI notes of finished Zoom meetings. */
+  async collectMeetingRecords() {
+    const cfg = this.getCfg();
+    if (!recallReady(cfg) || this.recording) return;
+    this.recording = true;
+    try {
+      const now = Date.now();
+      const due = (await this.db.listConversations()).filter(
+        (c) => c.meetingRecord?.status === "pending" && c.recallBotId && c.meetingStartsAt && now > Date.parse(c.meetingStartsAt) && now - Date.parse(c.meetingRecord.checkedAt ?? "1970-01-01") > RECORD_RETRY_MS
+      );
+      for (const c of due.slice(0, 3)) {
+        const botId = c.recallBotId;
+        const expired = now - Date.parse(c.meetingEndsAt ?? c.meetingStartsAt) > SUMMARY_GIVE_UP_MS;
+        let lines = null;
+        let notes = "";
+        let transcript = "";
+        try {
+          lines = await botTranscript(cfg, botId);
+          if (lines?.length) {
+            transcript = transcriptText(lines);
+            notes = await this.meetingNotes(c, transcript);
+          }
+        } catch (e) {
+          if (now - this.lastRecordError > 36e5) {
+            this.lastRecordError = now;
+            await this.db.log({ level: "warning", text: `Meeting notes not available yet: ${e.message}`, convId: c.id });
+          }
+          lines = null;
+        }
+        await this.withLock(c.id, async () => {
+          const conv = await this.db.getConversation(c.id);
+          if (!conv || conv.recallBotId !== botId || conv.meetingRecord?.status !== "pending") return;
+          const who = conv.clientName || `+${conv.clientPhone}`;
+          if (lines?.length) {
+            conv.meetingRecord = { status: "done", notes, transcript: transcript.slice(0, 6e4) };
+            this.push(conv, { from: "system", text: `Notes from the Zoom meeting with ${who}:
+
+${notes}`, note: "AI meeting notes" });
+            await this.db.log({ level: "success", text: `Meeting notes saved for ${who}.`, convId: c.id });
+            await this.tellStaff(conv, await this.training(), `Meeting notes for ${who}:
+${notes.slice(0, 1500)}`);
+          } else if (lines || expired) {
+            conv.meetingRecord = { status: "none" };
+          } else {
+            conv.meetingRecord = { status: "pending", checkedAt: (/* @__PURE__ */ new Date()).toISOString() };
+          }
+          await this.db.putConversation(conv);
+        });
+      }
+    } finally {
+      this.recording = false;
+    }
+  }
+  lastRecordError = 0;
+  async meetingNotes(conv, transcript) {
+    const cfg = this.getCfg();
+    const s = (await this.training()).settings;
+    const provider = s.aiProvider === "gemini" && providerReady(cfg, "gemini") ? "gemini" : providerReady(cfg, "openai") ? "openai" : "gemini";
+    const model = provider === "gemini" ? s.geminiModel || "gemini-2.5-flash" : s.aiModel || "gpt-4o-mini";
+    const res = await callProvider(cfg, provider, model, [
+      {
+        role: "system",
+        content: [
+          `You write internal meeting notes for the staff of ${s.firmName}, a law firm in the UAE.`,
+          `The client is ${conv.clientName || "the client"}. "${s.assistantName} (AI)" is the firm's AI receptionist.`,
+          "Use only what was said in the transcript. Never invent facts, amounts or dates.",
+          'Write in English as plain text, without Markdown symbols such as ** or #. Use these headings on their own lines, with "- " bullets under each:',
+          "Summary:",
+          "What the client said:",
+          "Key details: (names of parties, dates, amounts, places, documents mentioned)",
+          "What the client asked:",
+          "Next steps for our team:",
+          "Leave out a heading when nothing was said about it. If the client barely spoke, say so briefly."
+        ].join("\n")
+      },
+      { role: "user", content: transcript.slice(0, 6e4) }
+    ]);
+    const notes = res.reply.trim();
+    if (!notes) throw new Error("The AI returned empty notes.");
+    return notes;
   }
   botCache = /* @__PURE__ */ new Map();
   /** Booked Zoom calls from the last 7 days and ahead, with the AI receptionist's live status for current ones. */
@@ -11714,7 +12055,7 @@ ${briefText.slice(0, 1200)}` : ""}`
           }
         }
       }
-      const aiLeft = ai && ["call_ended", "done", "analysis_done", "media_expired", "fatal"].includes(ai.code);
+      const aiLeft = ai && ["call_ended", "recording_done", "done", "analysis_done", "media_expired", "fatal"].includes(ai.code);
       const phase = now < start - 5 * 6e4 ? "upcoming" : now > end + 15 * 6e4 || aiLeft && now > start + 5 * 6e4 ? "ended" : "live";
       list.push({
         convId: c.id,
@@ -11728,6 +12069,7 @@ ${briefText.slice(0, 1200)}` : ""}`
         phase,
         ai,
         summary: c.meetingSummary,
+        record: c.meetingRecord,
         ...c.meetingBrief ?? {}
       });
     }
@@ -11960,7 +12302,7 @@ function relevanceSyncFor(ap, dir) {
   return s;
 }
 function summary(c) {
-  const { messages, seenIds: _s, pendingSlots: _p, ...rest } = c;
+  const { messages, seenIds: _s, pendingSlots: _p, meetingRecord: _m, ...rest } = c;
   const last = [...messages].reverse().find((m) => m.from !== "system") ?? messages[messages.length - 1];
   const lastText = last?.media ? `${last.media.kind === "pdf" ? "PDF" : last.media.kind === "video" ? "Video" : "Photo"}${last.text && last.text !== last.media.name ? `: ${last.text}` : ""}` : last?.text ?? "";
   const alert = [...messages].reverse().find((m) => m.from === "system" && /notified on WhatsApp|could not be notified|Could not notify/.test(m.text));
@@ -12049,6 +12391,13 @@ function createApiHandler(getEnv) {
       5 * 6e4
     );
     summaries.__almahyZoomSummaries.unref();
+    const records = globalThis;
+    clearInterval(records.__almahyMeetingRecords);
+    records.__almahyMeetingRecords = setInterval(
+      () => void autopilotFor(getConfig).collectMeetingRecords().catch(() => void 0),
+      6e4
+    );
+    records.__almahyMeetingRecords.unref();
     const approvals = globalThis;
     clearInterval(approvals.__almahyApprovals);
     approvals.__almahyApprovals = setInterval(() => void autopilotFor(getConfig).expireApprovals().catch(() => void 0), 2e4);
@@ -12092,6 +12441,7 @@ function createApiHandler(getEnv) {
           await ap.db.deferred(async () => {
             await ap.expireApprovals().catch(() => void 0);
             await ap.handleIncoming(msg);
+            await ap.collectMeetingRecords().catch(() => void 0);
           });
         } finally {
           await ap.db.flush();
@@ -12103,6 +12453,19 @@ function createApiHandler(getEnv) {
       } catch (e) {
         await ap.db.log({ level: "error", text: `Could not process a WhatsApp message: ${e.message}` }).catch(() => void 0);
         return sendText(res, 503, "Try again.");
+      }
+      return sendText(res, 200, "OK");
+    }
+    if (path === RECALL_WEBHOOK_PATH || path === RECALL_WEBHOOK_PATH.slice(0, -1)) {
+      if (method !== "POST") return sendText(res, 405, "Method not allowed.");
+      if (!recallReady(cfg) || !safeEqual(url.searchParams.get("token") ?? "", recallWebhookToken(cfg))) {
+        return sendText(res, 401, "Unauthorized.");
+      }
+      const join4 = fromRecallWebhook(await readJson(req, 2e5).catch(() => null));
+      if (join4) {
+        await ap.db.refresh().catch(() => void 0);
+        await ap.receptionistJoin(join4).catch(() => void 0);
+        await ap.db.flush().catch(() => void 0);
       }
       return sendText(res, 200, "OK");
     }
@@ -12579,7 +12942,7 @@ function createApiHandler(getEnv) {
             }
           }
           try {
-            return sendJson(res, 200, await ap.startZoom(id, { startMs }));
+            return sendJson(res, 200, await ap.startZoom(id, { startMs, ai: typeof b.ai === "boolean" ? b.ai : void 0 }));
           } catch (e) {
             return sendJson(res, 400, { error: e.message });
           }
@@ -12597,7 +12960,22 @@ function createApiHandler(getEnv) {
         }
       }
       if (path === "/api/autopilot/meetings" && method === "GET") {
+        if (process.env.VERCEL) {
+          await ap.collectMeetingRecords().catch(() => void 0);
+          await ap.db.flush().catch(() => void 0);
+        }
         return sendJson(res, 200, { meetings: await ap.meetings() });
+      }
+      if (path === "/api/autopilot/meetings/receptionist" && method === "POST") {
+        const b = await readJson(req, 2e3);
+        if (typeof b.convId !== "string" || !b.convId) return sendJson(res, 400, { error: "Pick a meeting." });
+        try {
+          await ap.addReceptionist(b.convId, typeof b.botId === "string" && b.botId ? b.botId : void 0);
+          await ap.db.flush();
+          return sendJson(res, 200, { meetings: await ap.meetings() });
+        } catch (e) {
+          return sendJson(res, 400, { error: e.message });
+        }
       }
       if (path === "/api/autopilot/meetings/plan" && method === "POST") {
         const b = await readJson(req, 4e4);
@@ -12609,7 +12987,7 @@ function createApiHandler(getEnv) {
       if (path === "/api/autopilot/meetings" && method === "POST") {
         const b = await readJson(req, 4e4);
         try {
-          const result = await ap.createPlannedMeeting(b.draft, b.sendWhatsApp === true);
+          const result = await ap.createPlannedMeeting(b.draft, b.sendWhatsApp === true, typeof b.ai === "boolean" ? b.ai : void 0);
           await ap.db.flush();
           return sendJson(res, 200, result);
         } catch (e) {

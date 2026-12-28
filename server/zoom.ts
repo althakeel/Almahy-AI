@@ -143,7 +143,7 @@ export async function createMeeting(
         duration: minutes,
         settings: {
           ...(openRoom
-            ? { join_before_host: true, jbh_time: 5, waiting_room: false, mute_upon_entry: false }
+            ? { join_before_host: true, jbh_time: 0, waiting_room: false, mute_upon_entry: false }
             : { join_before_host: false, waiting_room: true, mute_upon_entry: true }),
           // AI Companion writes the summary for the host; it needs a paid Zoom plan.
           ...(aiSummary ? { auto_start_meeting_summary: true, who_will_receive_summary: 1 } : {}),

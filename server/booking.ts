@@ -184,7 +184,12 @@ export function offerText(slots: Slot[], lang: Lang): string {
     : `Here are the available times for a meeting with our team (UAE time):\n${list}\n\nPlease reply with the number that suits you, or suggest another time.`;
 }
 
-export function confirmText(slot: Slot, joinUrl: string, lang: Lang): string {
+export function confirmText(slot: Slot, joinUrl: string, lang: Lang, receptionist = ''): string {
+  if (receptionist) {
+    return lang === 'AR'
+      ? `تم تأكيد اجتماعك مع فريقنا يوم ${slot.label} (بتوقيت الإمارات).\nرابط الاجتماع عبر Zoom:\n${joinUrl}\n\n${receptionist} إذا احتجت إلى تغيير الموعد، يرجى إعلامنا.`
+      : `Your meeting with our team is confirmed for ${slot.label} (UAE time).\nZoom link:\n${joinUrl}\n\n${receptionist} If you need to change the time, just let us know.`;
+  }
   return lang === 'AR'
     ? `تم تأكيد اجتماعك مع فريقنا يوم ${slot.label} (بتوقيت الإمارات).\nرابط الاجتماع عبر Zoom:\n${joinUrl}\n\nسينضم إليك أحد أعضاء فريقنا في الموعد. إذا احتجت إلى تغيير الموعد، يرجى إعلامنا.`
     : `Your meeting with our team is confirmed for ${slot.label} (UAE time).\nZoom link:\n${joinUrl}\n\nA member of our team will join you at that time. If you need to change it, just let us know.`;

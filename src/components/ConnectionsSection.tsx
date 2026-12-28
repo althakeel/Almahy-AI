@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { ExternalLink, Eye, EyeOff, FolderOpen, Loader2, MessageCircle, Sparkles, Trash2, Video } from 'lucide-react';
+import { ExternalLink, Eye, EyeOff, FolderOpen, Loader2, MessageCircle, Mic, Sparkles, Trash2, Video } from 'lucide-react';
 import type { LucideIcon } from 'lucide-react';
 import { connectionsApi } from '../autopilot/client';
 import type { AutopilotStatus, ConnectionField } from '../autopilot/types';
@@ -286,6 +286,200 @@ function ZoomCard({ fields, onFields }: { fields: ConnectionField[]; onFields: (
                 {meeting}
               </a>
               . You can delete it in Zoom.
+            </p>
+          )}
+          {error && <p className="text-sm font-medium text-rose-600">{error}</p>}
+        </div>
+      </div>
+    </section>
+  );
+}
+
+const RECALL_FIELDS: FieldDef[] = [
+  { key: 'RECALL_API_KEY', label: 'Recall.ai API key', placeholder: 'Paste the API key', secret: true },
+  {
+    key: 'RECALL_REGION',
+    label: 'Region',
+    placeholder: 'us-west-2',
+    optional: true,
+    help: 'Pay-as-you-go accounts: us-west-2 (default). Otherwise the region shown in your Recall.ai dashboard address.',
+  },
+];
+
+const RECALL_STEPS: React.ReactNode[] = [
+  <>
+    Sign up at{' '}
+    <a href="https://us-west-2.recall.ai/" target="_blank" rel="noreferrer" className="font-semibold text-indigo-700 underline">
+      us-west-2.recall.ai
+    </a>{' '}
+    (pay as you go, about $0.60 per meeting hour) and add a payment card.
+  </>,
+  <>
+    Open <strong>Agents → OpenAI</strong> and save the same OpenAI API key this dashboard uses. The AI's voice runs on OpenAI's realtime
+    model (about $1 to $3 per meeting hour on your OpenAI bill).
+  </>,
+  <>
+    Open <strong>API Keys</strong>, create a key, and paste it here. Then press <strong>Save and test</strong>.
+  </>,
+  <>
+    Press <strong>Try it now</strong>, open the link, and talk to the receptionist yourself before clients meet it.
+  </>,
+];
+
+function RecallCard({ fields, onFields }: { fields: ConnectionField[]; onFields: (f: ConnectionField[]) => void }) {
+  const byKey = useMemo(() => new Map(fields.map((f) => [f.key, f])), [fields]);
+  const [values, setValues] = useState<Record<string, string>>(() =>
+    Object.fromEntries(RECALL_FIELDS.map((d) => [d.key, d.secret ? '' : byKey.get(d.key)?.preview ?? '']))
+  );
+  const [busy, setBusy] = useState<'' | 'save' | 'try' | 'remove'>('');
+  const [result, setResult] = useState<{ ok: boolean; detail: string } | null>(null);
+  const [call, setCall] = useState('');
+  const [error, setError] = useState('');
+
+  const keySet = Boolean(byKey.get('RECALL_API_KEY')?.set);
+  const complete = keySet || Boolean(values.RECALL_API_KEY.trim());
+  const state = result ? (result.ok ? 'connected' : 'failed') : keySet ? 'untested' : 'empty';
+
+  const saveAndTest = async () => {
+    setBusy('save');
+    setError('');
+    try {
+      const diff: Record<string, string> = {};
+      if (values.RECALL_API_KEY.trim()) diff.RECALL_API_KEY = values.RECALL_API_KEY.trim();
+      if (values.RECALL_REGION.trim() !== (byKey.get('RECALL_REGION')?.preview ?? '')) diff.RECALL_REGION = values.RECALL_REGION.trim();
+      if (Object.keys(diff).length) {
+        onFields(await connectionsApi.save(diff));
+        setValues((v) => ({ ...v, RECALL_API_KEY: '' }));
+      }
+      setResult(await connectionsApi.testRecall());
+    } catch (e) {
+      setError((e as Error).message);
+    } finally {
+      setBusy('');
+    }
+  };
+
+  const tryNow = async () => {
+    setBusy('try');
+    setError('');
+    setCall('');
+    try {
+      setCall((await connectionsApi.tryReceptionist()).joinUrl);
+    } catch (e) {
+      setError((e as Error).message);
+    } finally {
+      setBusy('');
+    }
+  };
+
+  const remove = async () => {
+    if (!window.confirm('Remove Recall.ai? The AI receptionist will stop joining Zoom calls.')) return;
+    setBusy('remove');
+    try {
+      onFields(await connectionsApi.save({ RECALL_API_KEY: null, RECALL_REGION: null }));
+      setValues({ RECALL_API_KEY: '', RECALL_REGION: '' });
+      setResult(null);
+    } catch (e) {
+      setError((e as Error).message);
+    } finally {
+      setBusy('');
+    }
+  };
+
+  useEffect(() => {
+    if (keySet) connectionsApi.testRecall().then(setResult).catch(() => undefined);
+    // Test once when the page opens with a saved key.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  return (
+    <section className="soft-card overflow-hidden">
+      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-200 px-6 py-4">
+        <div className="flex items-center gap-3">
+          <span className="grid h-10 w-10 place-items-center rounded-lg bg-[#008069] text-white">
+            <Mic size={20} />
+          </span>
+          <div>
+            <h2 className="font-bold text-slate-900">AI receptionist in Zoom calls (Recall.ai)</h2>
+            <p className="text-xs text-slate-500">
+              An AI voice joins each booked Zoom call, welcomes the client and takes the case details until the lawyer joins.
+            </p>
+          </div>
+        </div>
+        <StatusPill state={state} />
+      </div>
+
+      <div className="grid gap-6 p-6 lg:grid-cols-[1fr_1.1fr]">
+        <div>
+          <p className="text-xs font-semibold uppercase tracking-wider text-slate-400">How to set it up (about 5 minutes)</p>
+          <ol className="mt-3 space-y-2.5">
+            {RECALL_STEPS.map((s, i) => (
+              <li key={i} className="flex gap-3 text-sm leading-relaxed text-slate-600">
+                <span className="mt-0.5 grid h-5 w-5 shrink-0 place-items-center rounded-full bg-indigo-50 text-[11px] font-bold text-indigo-700">
+                  {i + 1}
+                </span>
+                <span>{s}</span>
+              </li>
+            ))}
+          </ol>
+          <p className="mt-4 rounded-lg bg-amber-50 px-3 py-2 text-xs leading-relaxed text-amber-800 ring-1 ring-amber-200">
+            Calls with the receptionist skip Zoom's waiting room, so the AI and the client can talk before the lawyer
+            arrives. The AI never gives legal advice and hands over when the lawyer introduces themselves.
+          </p>
+        </div>
+
+        <div className="space-y-3.5">
+          {RECALL_FIELDS.map((d) => (
+            <FieldInput
+              key={d.key}
+              def={d}
+              field={byKey.get(d.key)}
+              value={values[d.key]}
+              onChange={(v) => setValues((x) => ({ ...x, [d.key]: v }))}
+            />
+          ))}
+          <div className="flex flex-wrap items-center gap-2 pt-1">
+            <button
+              onClick={saveAndTest}
+              disabled={!!busy || !complete}
+              className="btn-primary inline-flex items-center gap-2 rounded-lg px-4 py-2 text-sm font-semibold"
+            >
+              {busy === 'save' && <Loader2 size={14} className="animate-spin" />} Save and test
+            </button>
+            <button
+              onClick={tryNow}
+              disabled={!!busy || result?.ok !== true}
+              title={result?.ok ? 'Starts a Zoom call now with the AI receptionist in it' : 'Connect Recall.ai first'}
+              className="inline-flex cursor-pointer items-center gap-2 rounded-lg border border-slate-200 bg-white px-4 py-2 text-sm font-semibold text-slate-700 hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-50"
+            >
+              {busy === 'try' && <Loader2 size={14} className="animate-spin" />} Try it now
+            </button>
+            {keySet && (
+              <button
+                onClick={remove}
+                disabled={!!busy}
+                className="ml-auto inline-flex cursor-pointer items-center gap-1.5 rounded-lg px-2.5 py-2 text-xs font-semibold text-slate-400 hover:bg-rose-50 hover:text-rose-600"
+              >
+                <Trash2 size={13} /> Remove
+              </button>
+            )}
+          </div>
+          {result && (
+            <p
+              className={`rounded-lg px-3 py-2.5 text-sm ring-1 ${
+                result.ok ? 'bg-emerald-50 text-emerald-800 ring-emerald-200' : 'bg-rose-50 text-rose-700 ring-rose-200'
+              }`}
+            >
+              {result.detail}
+            </p>
+          )}
+          {call && (
+            <p className="rounded-lg bg-sky-50 px-3 py-2.5 text-sm text-sky-800 ring-1 ring-sky-200">
+              Test call started. Open{' '}
+              <a href={call} target="_blank" rel="noreferrer" className="break-all font-semibold underline">
+                {call}
+              </a>{' '}
+              and say hello. The receptionist joins within a minute or two.
             </p>
           )}
           {error && <p className="text-sm font-medium text-rose-600">{error}</p>}
@@ -638,6 +832,7 @@ export function ConnectionsSection({
       {fields && <GreenApiCard fields={fields} onFields={setFields} />}
       {fields && <RelevanceCard fields={fields} onFields={setFields} store={store} />}
       {fields && <ZoomCard fields={fields} onFields={setFields} />}
+      {fields && <RecallCard fields={fields} onFields={setFields} />}
       {fields && <ImageKitCard fields={fields} onFields={setFields} />}
       {fields && <GoogleCard fields={fields} onFields={setFields} store={store} />}
 
