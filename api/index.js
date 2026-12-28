@@ -38832,7 +38832,7 @@ function teamJoinPage(client, name) {
 <form method="post"><label for="name">Your name, as shown in Zoom</label><input id="name" name="name" required maxlength="60" value="${esc(name)}" autocomplete="name"><button type="submit">Join the meeting</button></form>`);
 }
 function teamJoinedPage(joinUrl) {
-  return page(`<h1>Opening Zoom</h1><p>The AI assistant has been told you are from our team.</p><a class="btn" href="${esc(joinUrl)}">Open Zoom</a>
+  return page(`<h1>Opening Zoom</h1><p>When you enter the call, the AI assistant will welcome you and hand the call over to you.</p><a class="btn" href="${esc(joinUrl)}">Open Zoom</a>
 <meta http-equiv="refresh" content="1;url=${esc(joinUrl)}">`);
 }
 var teamGonePage = (text) => page(`<h1>Meeting link</h1><p>${esc(text)}</p>`);
@@ -38931,7 +38931,9 @@ ${d.text.slice(0, 2500)}`).join("\n\n").slice(0, 7e3);
     "",
     "WHAT TO FIND OUT (gently, through conversation)",
     `What happened, roughly when, who the other party is, any amounts involved, any deadlines or court dates, and which documents they have (contract, Emirates ID, notices, receipts). When you have the picture, summarise it back in two sentences and ask if you got it right.`,
-    `Team members join through a separate team link, and you will be told their name when one arrives. When a team member arrives, or someone from ${s.firmName} introduces themselves as a member of the firm, give them a quick two or three sentence summary, say goodbye, and then stay silent unless someone speaks to you by name.`,
+    `Team members join through a separate team link. When one arrives, you will be asked to hand the call over. Do not hand over before that. If someone introduces themselves as a member of ${s.firmName}, give them a quick two or three sentence summary and say goodbye.`,
+    "- The person speaking may not be the one the call was booked for. You will be told the names of the people in the call. Use the name of the person who is actually there, and never call someone by another person's name.",
+    "- Only repeat back what the client clearly said. If you did not hear an answer, ask again instead of guessing it.",
     `- Refer to the firm's people as "our team" and do not name individual staff.`,
     "",
     "RULES",
@@ -39022,9 +39024,17 @@ async function webhookUrl(cfg) {
 function fromRecallWebhook(payload) {
   const p = payload;
   const bot = p?.data?.bot;
-  if (p?.event !== "participant_events.join" || !bot?.id) return null;
+  const left = p?.event === "participant_events.leave";
+  if (p?.event !== "participant_events.join" && !left || !bot?.id) return null;
   const who = p.data?.data?.participant;
-  return { botId: bot.id, convId: bot.metadata?.conversation ?? "", name: who?.name ?? "", isHost: Boolean(who?.is_host) };
+  return {
+    botId: bot.id,
+    convId: bot.metadata?.conversation ?? "",
+    name: who?.name ?? "",
+    isHost: Boolean(who?.is_host),
+    pid: who?.id != null ? String(who.id) : void 0,
+    left
+  };
 }
 var sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 async function voiceCallId(cfg, botId) {
@@ -39091,54 +39101,112 @@ function teamLink(cfg, convId, meetingId) {
   const q = new URLSearchParams({ c: convId, m: meetingId, t: teamToken(cfg, convId, meetingId) });
   return `${TEAM_JOIN_PATH}?${q}`;
 }
-async function tellTeamJoined(cfg, botId, name) {
-  if (!cfg.openaiKey) return false;
-  const callId = await voiceCallId(cfg, botId);
-  if (!callId) return false;
+async function withVoice(cfg, botId, fn) {
+  if (!cfg.openaiKey) return null;
+  let callId = "";
+  for (let i = 0; i < 6 && !callId; i++) {
+    if (i) await sleep(1500);
+    callId = await voiceCallId(cfg, botId);
+  }
+  if (!callId) return null;
   const url = `${cfg.openaiBaseUrl.replace(/^http/, "ws")}/realtime?call_id=${encodeURIComponent(callId)}`;
-  return new Promise((resolve2) => {
-    const ws = new wrapper_default(url, { headers: { Authorization: `Bearer ${cfg.openaiKey}` } });
-    let settled = false;
-    const done = (ok) => {
-      if (settled) return;
-      settled = true;
-      clearTimeout(timer);
-      ws.close();
-      resolve2(ok);
-    };
-    const timer = setTimeout(() => done(false), 8e3);
-    ws.on(
-      "open",
-      () => ws.send(
-        JSON.stringify({
-          type: "conversation.item.create",
-          item: {
-            type: "message",
-            role: "system",
-            content: [
-              {
-                type: "input_text",
-                text: `${name} is a member of our firm's team and is joining this call now through the team link. Treat ${name} as a colleague, not as the client. When ${name} speaks, briefly welcome them, give a two or three sentence summary of what the client has said so far, hand the call over to them, and then stay silent unless someone speaks to you by name.`
-              }
-            ]
-          }
-        })
-      )
-    );
-    ws.on("message", (raw) => {
-      const type = (() => {
-        try {
-          return JSON.parse(String(raw)).type;
-        } catch {
-          return "";
-        }
-      })();
-      if (type === "conversation.item.added" || type === "conversation.item.created" || type === "conversation.item.done") done(true);
-      else if (type === "error") done(false);
-    });
-    ws.on("error", () => done(false));
-    ws.on("close", () => done(false));
+  const ws = new wrapper_default(url, { headers: { Authorization: `Bearer ${cfg.openaiKey}` } });
+  const waiters = /* @__PURE__ */ new Set();
+  ws.on("message", (raw) => {
+    try {
+      const e = JSON.parse(String(raw));
+      waiters.forEach((w) => w(e));
+    } catch {
+    }
   });
+  ws.on("error", () => void 0);
+  ws.on("close", () => waiters.forEach((w) => w({ type: "closed" })));
+  try {
+    await new Promise((resolve2, reject) => {
+      const t = setTimeout(() => reject(new Error("The AI voice session did not answer.")), 8e3);
+      ws.once("open", () => (clearTimeout(t), resolve2()));
+      ws.once("error", (e) => (clearTimeout(t), reject(e)));
+    });
+    const wait = (types, ms = 8e3) => new Promise((resolve2) => {
+      const finish = (e) => {
+        clearTimeout(t);
+        waiters.delete(w);
+        resolve2(e);
+      };
+      const w = (e) => {
+        if (e.type && (types.includes(e.type) || e.type === "error" || e.type === "closed")) finish(e);
+      };
+      const t = setTimeout(() => finish({ type: "timeout" }), ms);
+      waiters.add(w);
+    });
+    const send = (o) => ws.readyState === wrapper_default.OPEN && ws.send(JSON.stringify(o));
+    return await fn({ send, wait });
+  } finally {
+    ws.close();
+  }
+}
+async function note(v, text) {
+  const got = v.wait(["conversation.item.added", "conversation.item.created", "conversation.item.done"]);
+  v.send({ type: "conversation.item.create", item: { type: "message", role: "system", content: [{ type: "input_text", text }] } });
+  const e = await got;
+  return e.type !== "error" && e.type !== "timeout" && e.type !== "closed";
+}
+async function listen(v, on) {
+  const got = v.wait(["session.updated"]);
+  v.send({
+    type: "session.update",
+    session: {
+      type: "realtime",
+      audio: { input: { turn_detection: { type: "semantic_vad", eagerness: "low", create_response: on, interrupt_response: on } } }
+    }
+  });
+  return (await got).type === "session.updated";
+}
+async function speak(v) {
+  for (let i = 0; i < 3; i++) {
+    const got = v.wait(["response.created"]);
+    v.send({ type: "response.create" });
+    const e = await got;
+    if (e.type === "response.created") return true;
+    if (e.error?.code !== "conversation_already_has_active_response") return false;
+    const done = v.wait(["response.done"], 5e3);
+    v.send({ type: "response.cancel" });
+    await done;
+  }
+  return false;
+}
+async function tellPeople(cfg, botId, text) {
+  return Boolean(await withVoice(cfg, botId, (v) => note(v, text)));
+}
+async function handOverToTeam(cfg, botId, name, client) {
+  return Boolean(
+    await withVoice(cfg, botId, async (v) => {
+      if (!await listen(v, false)) return false;
+      await note(
+        v,
+        `${name}, a member of our firm's team, has just joined this call. ${name} is your colleague, not the client. Right now, welcome ${name} by name, give ${name} a two or three sentence summary of what ${client} has said so far (or say the conversation had only just started), say you are handing over to ${name}, and stop. Do not ask a question.`
+      );
+      return speak(v);
+    })
+  );
+}
+async function quietVoice(cfg, botId, text) {
+  return Boolean(
+    await withVoice(cfg, botId, async (v) => {
+      await note(v, text);
+      return listen(v, false);
+    })
+  );
+}
+async function resumeVoice(cfg, botId, text, talk) {
+  return Boolean(
+    await withVoice(cfg, botId, async (v) => {
+      await note(v, text);
+      if (!await listen(v, true)) return false;
+      if (talk) await speak(v);
+      return true;
+    })
+  );
 }
 async function pastBots(cfg) {
   const out = [];
@@ -39227,7 +39295,7 @@ async function scheduleReceptionist(cfg, opts) {
           provider: { recallai_streaming: { mode: "prioritize_accuracy", language_code: "auto" } },
           diarization: { use_separate_streams_when_available: true }
         },
-        ...hook ? { realtime_endpoints: [{ type: "webhook", url: hook, events: ["participant_events.join"] }] } : {}
+        ...hook ? { realtime_endpoints: [{ type: "webhook", url: hook, events: ["participant_events.join", "participant_events.leave"] }] } : {}
       },
       output_media: { audio: { kind: "openai", config: { session: voiceSession(opts.instructions) } } }
     })
@@ -40060,9 +40128,9 @@ function startGreenListener(getCfg, onMessage, log) {
       try {
         if (prepared !== account) {
           if (!await prepare(cfg)) {
-            const note = "WhatsApp messages are answered by the live website.";
-            if (lastError !== note) log("info", note);
-            lastError = note;
+            const note2 = "WhatsApp messages are answered by the live website.";
+            if (lastError !== note2) log("info", note2);
+            lastError = note2;
             await sleep2(6e4);
             continue;
           }
@@ -43803,7 +43871,7 @@ function callClientNote(conv, transcript, clients, botName) {
   const verified = verifiedClient(conv, clients);
   if (verified) return `Client record:
 - Verified existing client ${verified.nameEn || verified.name} (client ${verified.code}).`;
-  const team = new Set((conv.meetingTeam ?? []).map((t) => t.name.toLowerCase()));
+  const team = new Set((conv.meetingTeam ?? []).flatMap((t) => [t.name.toLowerCase(), (t.zoomName ?? "").toLowerCase()]));
   const said = transcript.split("\n").map((l) => l.match(/^\[[^\]]+\]\s*([^:]+):\s*(.*)$/)).filter((m) => !!m && m[1] !== botName && !team.has(m[1].toLowerCase())).slice(0, 12).map((m) => m[2]).join(" ");
   if (!said) return "";
   const words = nameTokens(said);
@@ -44134,6 +44202,13 @@ function transcriptText(lines) {
   };
   return turns.map((t) => `[${clock(t.at)}] ${t.speaker}: ${t.text}`).join("\n");
 }
+function samePerson(a, b) {
+  const norm = (s) => s.toLowerCase().replace(/[^\p{L}\p{N}\s]/gu, " ").replace(/\s+/g, " ").trim();
+  const x = norm(a);
+  const y = norm(b);
+  if (!x || !y) return false;
+  return x === y || x.split(" ")[0] === y.split(" ")[0];
+}
 var mid = () => `m-${Date.now().toString(36)}${Math.random().toString(36).slice(2, 7)}`;
 var sleep3 = (ms) => new Promise((r) => setTimeout(r, ms));
 function recentReplyLimit(conv) {
@@ -44324,7 +44399,7 @@ var Autopilot = class {
     conv.lastAt = at;
   }
   /** Sends (or, for test chats, only records) a reply from the assistant. */
-  async reply(conv, text, kind, data, note) {
+  async reply(conv, text, kind, data, note2) {
     const cfg = this.getCfg();
     let delivered = true;
     let failure2 = "";
@@ -44350,7 +44425,7 @@ var Autopilot = class {
         }
       }
     }
-    this.push(conv, { from: "ai", text, kind, delivered, note: [note, failure2].filter(Boolean).join(" \xB7 ") || void 0 });
+    this.push(conv, { from: "ai", text, kind, delivered, note: [note2, failure2].filter(Boolean).join(" \xB7 ") || void 0 });
     await this.db.putConversation(conv);
     if (!delivered) {
       await this.db.log({ level: "error", text: `Reply to ${conv.clientName || conv.clientPhone} failed. ${failure2}`, convId: conv.id });
@@ -44700,8 +44775,8 @@ ${list2}`,
   }
   async applyCheck(conv, data, step, isFirst) {
     conv.clientCheck = step.check;
-    const note = step.check.status === "verified" ? "Verified existing client" : "Checking whether this is an existing client";
-    await this.reply(conv, wrapReply(step.reply, step.check.lang, data, isFirst), "qa", data, note);
+    const note2 = step.check.status === "verified" ? "Verified existing client" : "Checking whether this is an existing client";
+    await this.reply(conv, wrapReply(step.reply, step.check.lang, data, isFirst), "qa", data, note2);
     if (step.alert) {
       this.push(conv, { from: "system", text: step.alert });
       conv.status = "needs_staff";
@@ -45049,6 +45124,8 @@ ${conv.zoomJoinUrl}`,
         conv.meetingRecord = void 0;
         conv.recallGreeted = void 0;
         conv.meetingTeam = void 0;
+        conv.meetingPeople = void 0;
+        conv.meetingHandedOver = void 0;
         const calendarId = conv.calendarId || cfg.google.calendarId;
         if (googleReady(cfg) && calendarId) await createEvent(cfg, calendarId, {
           summary: `Client meeting: ${who}`,
@@ -45161,6 +45238,8 @@ ${briefText.slice(0, 1200)}` : ""}`
       convId: conv.id
     });
     conv.recallGreeted = void 0;
+    conv.meetingPeople = void 0;
+    conv.meetingHandedOver = void 0;
     conv.meetingRecord = { status: "pending" };
   }
   /** Meetings page: sends the AI receptionist into a meeting that was booked without it. */
@@ -45191,65 +45270,103 @@ ${briefText.slice(0, 1200)}` : ""}`
     });
   }
   greeting = /* @__PURE__ */ new Set();
-  /** Someone joined a Zoom call with the AI receptionist: the AI speaks first. */
+  /** Someone joined or left a Zoom call with the AI receptionist. */
   async receptionistJoin(join5) {
     const cfg = this.getCfg();
     const data = await this.training();
     if (join5.name === `${data.settings.assistantName} (AI)`.slice(0, 100)) return;
-    if (join5.convId !== "receptionist-test") {
-      const conv = await this.db.getConversation(join5.convId);
-      if (conv?.recallBotId === join5.botId && conv.meetingTeam?.length) {
-        await this.announceTeam(join5.convId);
-        const who = join5.name.trim().toLowerCase();
-        const member = conv.meetingTeam.some((t) => {
-          const n = t.name.toLowerCase();
-          return who && (who === n || who.split(/\s+/)[0] === n.split(/\s+/)[0]);
-        });
-        if (member) return;
-      }
-    }
-    if (this.greeting.has(join5.botId)) return;
-    this.greeting.add(join5.botId);
     const test = join5.convId === "receptionist-test";
-    if (!test) {
-      const claimed = await this.withLock(join5.convId, async () => {
-        const conv = await this.db.getConversation(join5.convId);
-        if (!conv || conv.recallBotId !== join5.botId || conv.recallGreeted === join5.botId) return false;
-        conv.recallGreeted = join5.botId;
-        await this.db.putConversation(conv);
-        return true;
-      });
-      if (!claimed) return;
-      await this.db.flush();
+    if (test) {
+      if (join5.left || this.greeting.has(join5.botId)) return;
+      this.greeting.add(join5.botId);
+      await greetClient(cfg, join5.botId).catch(
+        (e) => this.db.log({ level: "warning", text: `The AI receptionist could not greet the client first: ${e.message}` })
+      );
+      return;
     }
+    const pid = join5.pid || join5.name.toLowerCase();
+    const change = await this.withLock(join5.convId, async () => {
+      const conv = await this.db.getConversation(join5.convId);
+      if (!conv || conv.recallBotId !== join5.botId) return null;
+      const before = conv.meetingPeople ?? [];
+      const others = before.filter((p) => p.pid !== pid);
+      const client2 = conv.clientName || "the client";
+      let action2 = "none";
+      let member2 = "";
+      if (join5.left) {
+        const gone = before.find((p) => p.pid === pid);
+        if (!gone) return null;
+        conv.meetingPeople = others;
+        if (gone.team && conv.meetingHandedOver && !others.some((p) => p.team)) {
+          conv.meetingHandedOver = void 0;
+          action2 = "resume";
+          member2 = gone.name;
+        } else if (!conv.meetingHandedOver) action2 = "tell";
+      } else {
+        if (before.some((p) => p.pid === pid)) return null;
+        const team = conv.meetingTeam ?? [];
+        let t = team.find((m) => samePerson(m.zoomName || m.name, join5.name) || samePerson(m.name, join5.name));
+        if (!t && before.some((p) => !p.team) && !samePerson(client2, join5.name) && !before.some((p) => samePerson(p.name, join5.name))) {
+          t = [...team].reverse().find((m) => !m.zoomName && Date.now() - Date.parse(m.at) < 3 * 6e4);
+        }
+        if (t) {
+          member2 = t.name;
+          conv.meetingTeam = team.map((m) => m === t ? { ...m, zoomName: join5.name || m.name, told: true } : m);
+        }
+        conv.meetingPeople = [...others, { pid, name: join5.name || "Someone", team: Boolean(t) }].slice(-20);
+        if (t) {
+          if (conv.meetingHandedOver) action2 = "none";
+          else {
+            conv.meetingHandedOver = true;
+            action2 = others.some((p) => !p.team) ? "handover" : "quiet";
+          }
+        } else if (conv.meetingHandedOver) {
+          action2 = "none";
+        } else if (conv.recallGreeted !== join5.botId) {
+          conv.recallGreeted = join5.botId;
+          action2 = "greet";
+        } else action2 = "tell";
+      }
+      if (action2 === "resume" && others.length) conv.recallGreeted = join5.botId;
+      await this.db.putConversation(conv);
+      const people2 = (conv.meetingPeople ?? []).filter((p) => !p.team).map((p) => p.name);
+      return { action: action2, member: member2, client: client2, people: people2 };
+    });
+    if (!change) return;
+    await this.db.flush();
+    const { action, member, client, people } = change;
+    const present = people.length ? `People currently in this call besides you: ${people.join(", ")}. The call was booked for ${client}. Address people by the names listed here.` : "Nobody else is in this call right now.";
     try {
-      await greetClient(cfg, join5.botId);
+      if (action === "greet") {
+        if (people.length && !samePerson(client, people[0])) await tellPeople(cfg, join5.botId, present).catch(() => false);
+        await greetClient(cfg, join5.botId);
+      } else if (action === "handover") {
+        await sleep3(2500);
+        if (!await handOverToTeam(cfg, join5.botId, member, people[0] || client)) throw new Error("the AI voice session did not answer");
+      } else if (action === "quiet") {
+        await quietVoice(cfg, join5.botId, `${member}, a member of our firm's team, is in this call and will lead it. Stay quiet.`);
+      } else if (action === "resume") {
+        await sleep3(8e3);
+        await this.db.refresh().catch(() => void 0);
+        const fresh = await this.db.getConversation(join5.convId);
+        if (fresh?.recallBotId !== join5.botId || fresh.meetingHandedOver) return;
+        const left = (fresh.meetingPeople ?? []).filter((p) => !p.team).map((p) => p.name);
+        await resumeVoice(
+          cfg,
+          join5.botId,
+          `${member} from our team has left the call. You are looking after the client again. ${left.length ? `People still in the call: ${left.join(", ")}. Briefly tell them you are still here and continue helping them.` : ""}`,
+          left.length > 0
+        );
+      } else if (action === "tell") {
+        await tellPeople(cfg, join5.botId, present);
+      }
     } catch (e) {
       await this.db.log({
         level: "warning",
-        text: `The AI receptionist could not greet the client first: ${e.message}`,
-        convId: test ? void 0 : join5.convId
+        text: `The AI receptionist could not ${action === "greet" ? "greet the client first" : "update the call"}: ${e.message}`,
+        convId: join5.convId
       });
     }
-  }
-  /** Tells the AI about team members who opened the team link. */
-  async announceTeam(convId) {
-    const cfg = this.getCfg();
-    const conv = await this.db.getConversation(convId);
-    const botId = conv?.recallBotId;
-    const waiting = (conv?.meetingTeam ?? []).filter((t) => !t.told);
-    if (!botId || !waiting.length) return;
-    const told = [];
-    for (const t of waiting) {
-      if (await tellTeamJoined(cfg, botId, t.name).catch(() => false)) told.push(t.at);
-    }
-    if (!told.length) return;
-    await this.withLock(convId, async () => {
-      const fresh = await this.db.getConversation(convId);
-      if (!fresh || fresh.recallBotId !== botId) return;
-      fresh.meetingTeam = (fresh.meetingTeam ?? []).map((t) => told.includes(t.at) ? { ...t, told: true } : t);
-      await this.db.putConversation(fresh);
-    });
   }
   /** The meeting behind a team link, or null when that meeting is over or was replaced. */
   async teamMeeting(convId, meetingId) {
@@ -45259,16 +45376,22 @@ ${briefText.slice(0, 1200)}` : ""}`
     return conv;
   }
   async teamJoin(convId, meetingId, name) {
+    let already = null;
     const joinUrl = await this.withLock(convId, async () => {
       const conv = await this.teamMeeting(convId, meetingId);
       if (!conv) throw new Error("This meeting has ended or was replaced.");
       const team = (conv.meetingTeam ?? []).filter((t) => t.name.toLowerCase() !== name.toLowerCase());
       conv.meetingTeam = [...team, { name, at: (/* @__PURE__ */ new Date()).toISOString() }].slice(-10);
-      this.push(conv, { from: "system", text: `${name} joined the Zoom meeting with the team link.` });
+      const inside = conv.meetingPeople?.find((p) => !p.team && samePerson(p.name, name));
+      if (inside && conv.recallBotId) {
+        conv.meetingPeople = conv.meetingPeople.filter((p) => p !== inside);
+        already = { botId: conv.recallBotId, convId, name: inside.name, isHost: false, pid: inside.pid };
+      }
+      this.push(conv, { from: "system", text: `${name} opened the team link for this Zoom meeting.` });
       await this.db.putConversation(conv);
       return conv.zoomJoinUrl;
     });
-    await this.announceTeam(convId);
+    if (already) await this.receptionistJoin(already);
     return joinUrl;
   }
   recording = false;
@@ -45641,11 +45764,11 @@ ${found.text.slice(0, 700)}${link}`);
       const media = await saveChatFile(cfg.dataDir, bytes, mime, name, cfg);
       const noteText = caption.trim().slice(0, 1e3);
       let delivered = true;
-      let note = "";
+      let note2 = "";
       if (!conv.test) {
         if (!lineReady(cfg, conv.lineId)) {
           delivered = false;
-          note = "Not sent: WhatsApp is not connected on the server.";
+          note2 = "Not sent: WhatsApp is not connected on the server.";
         } else {
           try {
             await sendFile(cfg, conv.lineId, conv.clientPhone, {
@@ -45656,7 +45779,7 @@ ${found.text.slice(0, 700)}${link}`);
             });
           } catch (e) {
             delivered = false;
-            note = `Not sent: ${e.message}`;
+            note2 = `Not sent: ${e.message}`;
           }
         }
       }
@@ -45665,7 +45788,7 @@ ${found.text.slice(0, 700)}${link}`);
         text: noteText || media.name,
         media,
         delivered,
-        note: note || void 0
+        note: note2 || void 0
       });
       conv.mode = "staff";
       conv.status = "staff";
@@ -45693,21 +45816,21 @@ ${found.text.slice(0, 700)}${link}`);
       const body = text.trim();
       if (!body) throw new Error("Write a reply first.");
       let delivered = true;
-      let note = "";
+      let note2 = "";
       if (!conv.test) {
         if (!lineReady(cfg, conv.lineId)) {
           delivered = false;
-          note = "Not sent: WhatsApp is not connected on the server.";
+          note2 = "Not sent: WhatsApp is not connected on the server.";
         } else {
           try {
             await sendText2(cfg, conv.lineId, conv.clientPhone, body);
           } catch (e) {
             delivered = false;
-            note = `Not sent: ${e.message}`;
+            note2 = `Not sent: ${e.message}`;
           }
         }
       }
-      this.push(conv, { from: "staff", text: body, delivered, note: note || void 0 });
+      this.push(conv, { from: "staff", text: body, delivered, note: note2 || void 0 });
       conv.mode = "staff";
       conv.status = "staff";
       conv.unread = 0;

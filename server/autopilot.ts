@@ -1,6 +1,6 @@
 import type { ServerConfig } from './config';
 import { googleReady, recallReady, zoomReady } from './config';
-import { botConversation, botState, botTranscript, pastBots, dismissBot, greetClient, publicOrigin, receptionistInstructions, scheduleReceptionist, teamLink, tellTeamJoined } from './recall';
+import { botConversation, botState, botTranscript, pastBots, dismissBot, greetClient, handOverToTeam, publicOrigin, quietVoice, receptionistInstructions, resumeVoice, scheduleReceptionist, teamLink, tellPeople } from './recall';
 import type { RecallJoin, TranscriptLine } from './recall';
 import { loadTranscript, mongoReady, saveTranscript } from './mongo';
 import { asksAboutRecord, callClientBrief, callClientNote, continueCheck, knownClients, startCheck, verifiedClient, verifiedFacts } from './clients';
@@ -76,6 +76,15 @@ function transcriptText(lines: TranscriptLine[]): string {
     return `${Math.floor(sec / 60)}:${String(sec % 60).padStart(2, '0')}`;
   };
   return turns.map((t) => `[${clock(t.at)}] ${t.speaker}: ${t.text}`).join('\n');
+}
+
+/** Whether two display names are likely the same person. */
+function samePerson(a: string, b: string): boolean {
+  const norm = (s: string) => s.toLowerCase().replace(/[^\p{L}\p{N}\s]/gu, ' ').replace(/\s+/g, ' ').trim();
+  const x = norm(a);
+  const y = norm(b);
+  if (!x || !y) return false;
+  return x === y || x.split(' ')[0] === y.split(' ')[0];
 }
 
 const mid = () => `m-${Date.now().toString(36)}${Math.random().toString(36).slice(2, 7)}`;
@@ -1186,6 +1195,8 @@ export class Autopilot {
         conv.meetingRecord = undefined;
         conv.recallGreeted = undefined;
         conv.meetingTeam = undefined;
+        conv.meetingPeople = undefined;
+        conv.meetingHandedOver = undefined;
         const calendarId = conv.calendarId || cfg.google.calendarId;
         if (googleReady(cfg) && calendarId) await createEvent(cfg, calendarId, {
           summary: `Client meeting: ${who}`,
@@ -1304,6 +1315,8 @@ export class Autopilot {
       convId: conv.id,
     });
     conv.recallGreeted = undefined;
+    conv.meetingPeople = undefined;
+    conv.meetingHandedOver = undefined;
     conv.meetingRecord = { status: 'pending' };
   }
 
@@ -1337,67 +1350,110 @@ export class Autopilot {
 
   private greeting = new Set<string>();
 
-  /** Someone joined a Zoom call with the AI receptionist: the AI speaks first. */
+  /** Someone joined or left a Zoom call with the AI receptionist. */
   async receptionistJoin(join: RecallJoin) {
     const cfg = this.getCfg();
     const data = await this.training();
     if (join.name === `${data.settings.assistantName} (AI)`.slice(0, 100)) return;
-    if (join.convId !== 'receptionist-test') {
-      const conv = await this.db.getConversation(join.convId);
-      if (conv?.recallBotId === join.botId && conv.meetingTeam?.length) {
-        await this.announceTeam(join.convId);
-        const who = join.name.trim().toLowerCase();
-        const member = conv.meetingTeam.some((t) => {
-          const n = t.name.toLowerCase();
-          return who && (who === n || who.split(/\s+/)[0] === n.split(/\s+/)[0]);
-        });
-        // A team member arriving first is not greeted as the client.
-        if (member) return;
-      }
-    }
-    if (this.greeting.has(join.botId)) return;
-    this.greeting.add(join.botId);
     const test = join.convId === 'receptionist-test';
-    if (!test) {
-      const claimed = await this.withLock(join.convId, async () => {
-        const conv = await this.db.getConversation(join.convId);
-        if (!conv || conv.recallBotId !== join.botId || conv.recallGreeted === join.botId) return false;
-        conv.recallGreeted = join.botId;
-        await this.db.putConversation(conv);
-        return true;
-      });
-      if (!claimed) return;
-      await this.db.flush();
+    if (test) {
+      if (join.left || this.greeting.has(join.botId)) return;
+      this.greeting.add(join.botId);
+      await greetClient(cfg, join.botId).catch((e: Error) =>
+        this.db.log({ level: 'warning', text: `The AI receptionist could not greet the client first: ${e.message}` })
+      );
+      return;
     }
+
+    const pid = join.pid || join.name.toLowerCase();
+    const change = await this.withLock(join.convId, async () => {
+      const conv = await this.db.getConversation(join.convId);
+      if (!conv || conv.recallBotId !== join.botId) return null;
+      const before = conv.meetingPeople ?? [];
+      const others = before.filter((p) => p.pid !== pid);
+      const client = conv.clientName || 'the client';
+      let action: 'greet' | 'handover' | 'quiet' | 'resume' | 'tell' | 'none' = 'none';
+      let member = '';
+
+      if (join.left) {
+        const gone = before.find((p) => p.pid === pid);
+        if (!gone) return null;
+        conv.meetingPeople = others;
+        if (gone.team && conv.meetingHandedOver && !others.some((p) => p.team)) {
+          conv.meetingHandedOver = undefined;
+          action = 'resume';
+          member = gone.name;
+        } else if (!conv.meetingHandedOver) action = 'tell';
+      } else {
+        if (before.some((p) => p.pid === pid)) return null;
+        const team = conv.meetingTeam ?? [];
+        let t = team.find((m) => samePerson(m.zoomName || m.name, join.name) || samePerson(m.name, join.name));
+        // Zoom often shows a different name from the one typed, so the next newcomer after the team link was used is taken as that member.
+        if (!t && before.some((p) => !p.team) && !samePerson(client, join.name) && !before.some((p) => samePerson(p.name, join.name))) {
+          t = [...team].reverse().find((m) => !m.zoomName && Date.now() - Date.parse(m.at) < 3 * 60_000);
+        }
+        if (t) {
+          member = t.name;
+          conv.meetingTeam = team.map((m) => (m === t ? { ...m, zoomName: join.name || m.name, told: true } : m));
+        }
+        conv.meetingPeople = [...others, { pid, name: join.name || 'Someone', team: Boolean(t) }].slice(-20);
+        if (t) {
+          if (conv.meetingHandedOver) action = 'none';
+          else {
+            conv.meetingHandedOver = true;
+            action = others.some((p) => !p.team) ? 'handover' : 'quiet';
+          }
+        } else if (conv.meetingHandedOver) {
+          action = 'none';
+        } else if (conv.recallGreeted !== join.botId) {
+          conv.recallGreeted = join.botId;
+          action = 'greet';
+        } else action = 'tell';
+      }
+      if (action === 'resume' && others.length) conv.recallGreeted = join.botId;
+      await this.db.putConversation(conv);
+      const people = (conv.meetingPeople ?? []).filter((p) => !p.team).map((p) => p.name);
+      return { action, member, client, people };
+    });
+    if (!change) return;
+    await this.db.flush();
+
+    const { action, member, client, people } = change;
+    const present = people.length
+      ? `People currently in this call besides you: ${people.join(', ')}. The call was booked for ${client}. Address people by the names listed here.`
+      : 'Nobody else is in this call right now.';
     try {
-      await greetClient(cfg, join.botId);
+      if (action === 'greet') {
+        if (people.length && !samePerson(client, people[0])) await tellPeople(cfg, join.botId, present).catch(() => false);
+        await greetClient(cfg, join.botId);
+      } else if (action === 'handover') {
+        await sleep(2500);
+        if (!(await handOverToTeam(cfg, join.botId, member, people[0] || client))) throw new Error('the AI voice session did not answer');
+      } else if (action === 'quiet') {
+        await quietVoice(cfg, join.botId, `${member}, a member of our firm's team, is in this call and will lead it. Stay quiet.`);
+      } else if (action === 'resume') {
+        // A dropped connection often comes straight back.
+        await sleep(8000);
+        await this.db.refresh().catch(() => undefined);
+        const fresh = await this.db.getConversation(join.convId);
+        if (fresh?.recallBotId !== join.botId || fresh.meetingHandedOver) return;
+        const left = (fresh.meetingPeople ?? []).filter((p) => !p.team).map((p) => p.name);
+        await resumeVoice(
+          cfg,
+          join.botId,
+          `${member} from our team has left the call. You are looking after the client again. ${left.length ? `People still in the call: ${left.join(', ')}. Briefly tell them you are still here and continue helping them.` : ''}`,
+          left.length > 0
+        );
+      } else if (action === 'tell') {
+        await tellPeople(cfg, join.botId, present);
+      }
     } catch (e) {
       await this.db.log({
         level: 'warning',
-        text: `The AI receptionist could not greet the client first: ${(e as Error).message}`,
-        convId: test ? undefined : join.convId,
+        text: `The AI receptionist could not ${action === 'greet' ? 'greet the client first' : 'update the call'}: ${(e as Error).message}`,
+        convId: join.convId,
       });
     }
-  }
-
-  /** Tells the AI about team members who opened the team link. */
-  private async announceTeam(convId: string) {
-    const cfg = this.getCfg();
-    const conv = await this.db.getConversation(convId);
-    const botId = conv?.recallBotId;
-    const waiting = (conv?.meetingTeam ?? []).filter((t) => !t.told);
-    if (!botId || !waiting.length) return;
-    const told: string[] = [];
-    for (const t of waiting) {
-      if (await tellTeamJoined(cfg, botId, t.name).catch(() => false)) told.push(t.at);
-    }
-    if (!told.length) return;
-    await this.withLock(convId, async () => {
-      const fresh = await this.db.getConversation(convId);
-      if (!fresh || fresh.recallBotId !== botId) return;
-      fresh.meetingTeam = (fresh.meetingTeam ?? []).map((t) => (told.includes(t.at) ? { ...t, told: true } : t));
-      await this.db.putConversation(fresh);
-    });
   }
 
   /** The meeting behind a team link, or null when that meeting is over or was replaced. */
@@ -1409,16 +1465,23 @@ export class Autopilot {
   }
 
   async teamJoin(convId: string, meetingId: string, name: string): Promise<string> {
+    let already: RecallJoin | null = null;
     const joinUrl = await this.withLock(convId, async () => {
       const conv = await this.teamMeeting(convId, meetingId);
       if (!conv) throw new Error('This meeting has ended or was replaced.');
       const team = (conv.meetingTeam ?? []).filter((t) => t.name.toLowerCase() !== name.toLowerCase());
       conv.meetingTeam = [...team, { name, at: new Date().toISOString() }].slice(-10);
-      this.push(conv, { from: 'system', text: `${name} joined the Zoom meeting with the team link.` });
+      // They may already be in the call and only now opened the team link.
+      const inside = conv.meetingPeople?.find((p) => !p.team && samePerson(p.name, name));
+      if (inside && conv.recallBotId) {
+        conv.meetingPeople = conv.meetingPeople!.filter((p) => p !== inside);
+        already = { botId: conv.recallBotId, convId, name: inside.name, isHost: false, pid: inside.pid };
+      }
+      this.push(conv, { from: 'system', text: `${name} opened the team link for this Zoom meeting.` });
       await this.db.putConversation(conv);
       return conv.zoomJoinUrl!;
     });
-    await this.announceTeam(convId);
+    if (already) await this.receptionistJoin(already);
     return joinUrl;
   }
 

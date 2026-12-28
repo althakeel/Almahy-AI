@@ -9,7 +9,7 @@ export function teamJoinPage(client: string, name: string): string {
 }
 
 export function teamJoinedPage(joinUrl: string): string {
-  return page(`<h1>Opening Zoom</h1><p>The AI assistant has been told you are from our team.</p><a class="btn" href="${esc(joinUrl)}">Open Zoom</a>
+  return page(`<h1>Opening Zoom</h1><p>When you enter the call, the AI assistant will welcome you and hand the call over to you.</p><a class="btn" href="${esc(joinUrl)}">Open Zoom</a>
 <meta http-equiv="refresh" content="1;url=${esc(joinUrl)}">`);
 }
 

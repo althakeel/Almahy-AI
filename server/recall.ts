@@ -127,7 +127,9 @@ export function receptionistInstructions(
     '',
     'WHAT TO FIND OUT (gently, through conversation)',
     `What happened, roughly when, who the other party is, any amounts involved, any deadlines or court dates, and which documents they have (contract, Emirates ID, notices, receipts). When you have the picture, summarise it back in two sentences and ask if you got it right.`,
-    `Team members join through a separate team link, and you will be told their name when one arrives. When a team member arrives, or someone from ${s.firmName} introduces themselves as a member of the firm, give them a quick two or three sentence summary, say goodbye, and then stay silent unless someone speaks to you by name.`,
+    `Team members join through a separate team link. When one arrives, you will be asked to hand the call over. Do not hand over before that. If someone introduces themselves as a member of ${s.firmName}, give them a quick two or three sentence summary and say goodbye.`,
+    '- The person speaking may not be the one the call was booked for. You will be told the names of the people in the call. Use the name of the person who is actually there, and never call someone by another person\'s name.',
+    '- Only repeat back what the client clearly said. If you did not hear an answer, ask again instead of guessing it.',
     '- Refer to the firm\'s people as "our team" and do not name individual staff.',
     '',
     'RULES',
@@ -233,17 +235,28 @@ export interface RecallJoin {
   convId: string;
   name: string;
   isHost: boolean;
+  /** Recall.ai's id for this participant. */
+  pid?: string;
+  left?: boolean;
 }
 
 export function fromRecallWebhook(payload: unknown): RecallJoin | null {
   const p = payload as {
     event?: string;
-    data?: { bot?: { id?: string; metadata?: { conversation?: string } }; data?: { participant?: { name?: string | null; is_host?: boolean } } };
+    data?: { bot?: { id?: string; metadata?: { conversation?: string } }; data?: { participant?: { id?: number | string; name?: string | null; is_host?: boolean } } };
   };
   const bot = p?.data?.bot;
-  if (p?.event !== 'participant_events.join' || !bot?.id) return null;
+  const left = p?.event === 'participant_events.leave';
+  if ((p?.event !== 'participant_events.join' && !left) || !bot?.id) return null;
   const who = p.data?.data?.participant;
-  return { botId: bot.id, convId: bot.metadata?.conversation ?? '', name: who?.name ?? '', isHost: Boolean(who?.is_host) };
+  return {
+    botId: bot.id,
+    convId: bot.metadata?.conversation ?? '',
+    name: who?.name ?? '',
+    isHost: Boolean(who?.is_host),
+    pid: who?.id != null ? String(who.id) : undefined,
+    left,
+  };
 }
 
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
@@ -324,54 +337,135 @@ export function teamLink(cfg: ServerConfig, convId: string, meetingId: string): 
   return `${TEAM_JOIN_PATH}?${q}`;
 }
 
-/** Tells the AI in the call that someone from the firm is joining. Returns false if the AI is not in the call yet. */
-export async function tellTeamJoined(cfg: ServerConfig, botId: string, name: string): Promise<boolean> {
-  if (!cfg.openaiKey) return false;
-  const callId = await voiceCallId(cfg, botId);
-  if (!callId) return false;
+type VoiceEvent = { type?: string; error?: { code?: string; message?: string }; response?: { status?: string } };
+
+/** Opens a side connection to the AI's voice session. */
+async function withVoice<T>(cfg: ServerConfig, botId: string, fn: (v: Voice) => Promise<T>): Promise<T | null> {
+  if (!cfg.openaiKey) return null;
+  let callId = '';
+  for (let i = 0; i < 6 && !callId; i++) {
+    if (i) await sleep(1500);
+    callId = await voiceCallId(cfg, botId);
+  }
+  if (!callId) return null;
   const url = `${cfg.openaiBaseUrl.replace(/^http/, 'ws')}/realtime?call_id=${encodeURIComponent(callId)}`;
-  return new Promise<boolean>((resolve) => {
-    const ws = new WebSocket(url, { headers: { Authorization: `Bearer ${cfg.openaiKey}` } });
-    let settled = false;
-    const done = (ok: boolean) => {
-      if (settled) return;
-      settled = true;
-      clearTimeout(timer);
-      ws.close();
-      resolve(ok);
-    };
-    const timer = setTimeout(() => done(false), 8000);
-    ws.on('open', () =>
-      ws.send(
-        JSON.stringify({
-          type: 'conversation.item.create',
-          item: {
-            type: 'message',
-            role: 'system',
-            content: [
-              {
-                type: 'input_text',
-                text: `${name} is a member of our firm's team and is joining this call now through the team link. Treat ${name} as a colleague, not as the client. When ${name} speaks, briefly welcome them, give a two or three sentence summary of what the client has said so far, hand the call over to them, and then stay silent unless someone speaks to you by name.`,
-              },
-            ],
-          },
-        })
-      )
-    );
-    ws.on('message', (raw) => {
-      const type = (() => {
-        try {
-          return (JSON.parse(String(raw)) as { type?: string }).type;
-        } catch {
-          return '';
-        }
-      })();
-      if (type === 'conversation.item.added' || type === 'conversation.item.created' || type === 'conversation.item.done') done(true);
-      else if (type === 'error') done(false);
-    });
-    ws.on('error', () => done(false));
-    ws.on('close', () => done(false));
+  const ws = new WebSocket(url, { headers: { Authorization: `Bearer ${cfg.openaiKey}` } });
+  const waiters = new Set<(e: VoiceEvent) => void>();
+  ws.on('message', (raw) => {
+    try {
+      const e = JSON.parse(String(raw)) as VoiceEvent;
+      waiters.forEach((w) => w(e));
+    } catch {
+      /* ignore */
+    }
   });
+  ws.on('error', () => undefined);
+  ws.on('close', () => waiters.forEach((w) => w({ type: 'closed' })));
+  try {
+    await new Promise<void>((resolve, reject) => {
+      const t = setTimeout(() => reject(new Error('The AI voice session did not answer.')), 8000);
+      ws.once('open', () => (clearTimeout(t), resolve()));
+      ws.once('error', (e) => (clearTimeout(t), reject(e)));
+    });
+    const wait = (types: string[], ms = 8000) =>
+      new Promise<VoiceEvent>((resolve) => {
+        const finish = (e: VoiceEvent) => {
+          clearTimeout(t);
+          waiters.delete(w);
+          resolve(e);
+        };
+        const w = (e: VoiceEvent) => {
+          if (e.type && (types.includes(e.type) || e.type === 'error' || e.type === 'closed')) finish(e);
+        };
+        const t = setTimeout(() => finish({ type: 'timeout' }), ms);
+        waiters.add(w);
+      });
+    const send = (o: unknown) => ws.readyState === WebSocket.OPEN && ws.send(JSON.stringify(o));
+    return await fn({ send, wait });
+  } finally {
+    ws.close();
+  }
+}
+
+interface Voice {
+  send: (o: unknown) => unknown;
+  wait: (types: string[], ms?: number) => Promise<VoiceEvent>;
+}
+
+async function note(v: Voice, text: string): Promise<boolean> {
+  const got = v.wait(['conversation.item.added', 'conversation.item.created', 'conversation.item.done']);
+  v.send({ type: 'conversation.item.create', item: { type: 'message', role: 'system', content: [{ type: 'input_text', text }] } });
+  const e = await got;
+  return e.type !== 'error' && e.type !== 'timeout' && e.type !== 'closed';
+}
+
+async function listen(v: Voice, on: boolean): Promise<boolean> {
+  const got = v.wait(['session.updated']);
+  v.send({
+    type: 'session.update',
+    session: {
+      type: 'realtime',
+      audio: { input: { turn_detection: { type: 'semantic_vad', eagerness: 'low', create_response: on, interrupt_response: on } } },
+    },
+  });
+  return (await got).type === 'session.updated';
+}
+
+/** Makes the AI speak now, stopping whatever it was saying. */
+async function speak(v: Voice): Promise<boolean> {
+  for (let i = 0; i < 3; i++) {
+    const got = v.wait(['response.created']);
+    v.send({ type: 'response.create' });
+    const e = await got;
+    if (e.type === 'response.created') return true;
+    if (e.error?.code !== 'conversation_already_has_active_response') return false;
+    const done = v.wait(['response.done'], 5000);
+    v.send({ type: 'response.cancel' });
+    await done;
+  }
+  return false;
+}
+
+/** Tells the AI who is in the call. */
+export async function tellPeople(cfg: ServerConfig, botId: string, text: string): Promise<boolean> {
+  return Boolean(await withVoice(cfg, botId, (v) => note(v, text)));
+}
+
+/** The AI welcomes the team member, hands the call over and then stays quiet while the recording continues. */
+export async function handOverToTeam(cfg: ServerConfig, botId: string, name: string, client: string): Promise<boolean> {
+  return Boolean(
+    await withVoice(cfg, botId, async (v) => {
+      // Stop answering new speech first, so the handover is the last thing the AI says.
+      if (!(await listen(v, false))) return false;
+      await note(
+        v,
+        `${name}, a member of our firm's team, has just joined this call. ${name} is your colleague, not the client. Right now, welcome ${name} by name, give ${name} a two or three sentence summary of what ${client} has said so far (or say the conversation had only just started), say you are handing over to ${name}, and stop. Do not ask a question.`
+      );
+      return speak(v);
+    })
+  );
+}
+
+/** A team member is already leading the call, or arrived before the client: the AI stays quiet. */
+export async function quietVoice(cfg: ServerConfig, botId: string, text: string): Promise<boolean> {
+  return Boolean(
+    await withVoice(cfg, botId, async (v) => {
+      await note(v, text);
+      return listen(v, false);
+    })
+  );
+}
+
+/** The team left and the client is still there: the AI picks the conversation up again. */
+export async function resumeVoice(cfg: ServerConfig, botId: string, text: string, talk: boolean): Promise<boolean> {
+  return Boolean(
+    await withVoice(cfg, botId, async (v) => {
+      await note(v, text);
+      if (!(await listen(v, true))) return false;
+      if (talk) await speak(v);
+      return true;
+    })
+  );
 }
 
 export interface TranscriptLine {
@@ -507,7 +601,7 @@ export async function scheduleReceptionist(
           provider: { recallai_streaming: { mode: 'prioritize_accuracy', language_code: 'auto' } },
           diarization: { use_separate_streams_when_available: true },
         },
-        ...(hook ? { realtime_endpoints: [{ type: 'webhook', url: hook, events: ['participant_events.join'] }] } : {}),
+        ...(hook ? { realtime_endpoints: [{ type: 'webhook', url: hook, events: ['participant_events.join', 'participant_events.leave'] }] } : {}),
       },
       output_media: { audio: { kind: 'openai', config: { session: voiceSession(opts.instructions) } } },
     }),

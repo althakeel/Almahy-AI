@@ -210,7 +210,11 @@ export interface Conversation {
   meetingRecord?: MeetingRecord;
   meetingHistory?: PastMeeting[];
   /** Team members who opened the team link for the current meeting. */
-  meetingTeam?: { name: string; at: string; told?: boolean }[];
+  meetingTeam?: { name: string; at: string; told?: boolean; zoomName?: string }[];
+  /** People currently in the Zoom call with the AI receptionist. */
+  meetingPeople?: { pid: string; name: string; team?: boolean }[];
+  /** The AI has handed the call to the team and is staying quiet. */
+  meetingHandedOver?: boolean;
   /** Whether this person was checked against the firm's confidential client records. */
   clientCheck?: ClientCheck;
   meetingStartsAt?: string;

@@ -410,7 +410,7 @@ export function callClientNote(conv: Conversation, transcript: string, clients: 
   if (!clients.length) return '';
   const verified = verifiedClient(conv, clients);
   if (verified) return `Client record:\n- Verified existing client ${verified.nameEn || verified.name} (client ${verified.code}).`;
-  const team = new Set((conv.meetingTeam ?? []).map((t) => t.name.toLowerCase()));
+  const team = new Set((conv.meetingTeam ?? []).flatMap((t) => [t.name.toLowerCase(), (t.zoomName ?? '').toLowerCase()]));
   const said = transcript
     .split('\n')
     .map((l) => l.match(/^\[[^\]]+\]\s*([^:]+):\s*(.*)$/))
