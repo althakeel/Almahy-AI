@@ -10,6 +10,7 @@ import type {
   MeetingDraft,
   MeetingDraftResult,
   MeetingInfo,
+  MeetingRecord,
   RelevanceTest,
   TrainingFile,
 } from './types';
@@ -87,6 +88,8 @@ export const autopilotApi = {
     call<MeetingDraftResult>('/api/autopilot/meetings/plan', post({ text, draft })),
   createMeeting: (draft: MeetingDraft, sendWhatsApp: boolean, ai?: boolean) =>
     call<{ meeting: MeetingInfo; sent: boolean; problem?: string }>('/api/autopilot/meetings', post({ draft, sendWhatsApp, ai })),
+  meetingTranscript: (convId: string, zoomMeetingId: string) =>
+    call<{ record: MeetingRecord }>('/api/autopilot/meetings/transcript', post({ convId, zoomMeetingId })).then((r) => r.record),
   addReceptionist: (convId: string) =>
     call<{ meetings: MeetingInfo[] }>('/api/autopilot/meetings/receptionist', post({ convId })).then((r) => r.meetings),
   activity: () => call<{ activity: ActivityEntry[] }>('/api/autopilot/activity').then((r) => r.activity),
@@ -118,6 +121,7 @@ export const connectionsApi = {
   testZoom: () => call<{ ok: boolean; detail: string }>('/api/connections/zoom/test', post({})),
   testGreenApi: () => call<{ ok: boolean; detail: string }>('/api/connections/greenapi/test', post({})),
   zoomTestMeeting: () => call<{ joinUrl: string; id: string }>('/api/connections/zoom/test-meeting', post({})),
+  testMongo: () => call<{ ok: boolean; detail: string }>('/api/connections/mongo/test', post({})),
   testRecall: () => call<{ ok: boolean; detail: string }>('/api/connections/recall/test', post({})),
   testImageKit: () => call<{ ok: boolean; detail: string }>('/api/connections/imagekit/test', post({})),
   tryReceptionist: () => call<{ joinUrl: string; botId: string }>('/api/connections/recall/try', post({})),

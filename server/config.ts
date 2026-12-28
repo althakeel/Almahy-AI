@@ -47,8 +47,19 @@ export interface ServerConfig {
     urlEndpoint: string;
     id: string;
   };
+  mongoUri: string;
   publicUrl: string;
   dataDir: string;
+}
+
+const MONGO_CLUSTER = 'mongodb+srv://almahy_user:<db_password>@almahyai.dritmm.mongodb.net/?retryWrites=true&w=majority&appName=almahyai';
+
+/** A full connection string, or just the database password for the firm's cluster. */
+function mongoUri(env: Env): string {
+  const uri = pick(env, 'MONGODB_URI', 'MONGO_URI');
+  const password = pick(env, 'MONGODB_PASSWORD');
+  const base = uri || (password ? MONGO_CLUSTER : '');
+  return password ? base.replace('<db_password>', encodeURIComponent(password)) : base;
 }
 
 const DEFAULT_RELEVANCE_REGION = 'd7b62b';
@@ -114,6 +125,7 @@ export function readConfig(env: Env): ServerConfig {
       urlEndpoint: pick(env, 'IMAGEKIT_URL_ENDPOINT').replace(/\/+$/, ''),
       id: pick(env, 'IMAGEKIT_ID'),
     },
+    mongoUri: mongoUri(env),
     publicUrl: pick(env, 'PUBLIC_URL').replace(/\/+$/, ''),
     dataDir: resolve(pick(env, 'DATA_DIR') || './data'),
   };

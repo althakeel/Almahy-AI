@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useState } from 'react';
-import { Bot, Check, Copy, ExternalLink, FileText, Loader2, Send, Sparkles, Video } from 'lucide-react';
+import { Bot, Check, Copy, Download, ExternalLink, FileText, Loader2, Send, Sparkles, Users, Video, X } from 'lucide-react';
 import { autopilotApi } from '../autopilot/client';
 import { useLiveRefresh } from '../autopilot/live';
 import type { AutopilotStatus, ConversationSummary, MeetingDraft, MeetingInfo, MeetingRecord } from '../autopilot/types';
@@ -21,7 +21,7 @@ const uaeTime = (iso: string) =>
     hour12: true,
   }).format(new Date(iso));
 
-function CopyLink({ url }: { url: string }) {
+function CopyLink({ url, text = 'Copy link' }: { url: string; text?: string }) {
   const [done, setDone] = useState(false);
   return (
     <button
@@ -34,55 +34,160 @@ function CopyLink({ url }: { url: string }) {
       }}
       className="inline-flex cursor-pointer items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-50"
     >
-      {done ? <Check size={13} /> : <Copy size={13} />} {done ? 'Copied' : 'Copy link'}
+      {done ? <Check size={13} /> : <Copy size={13} />} {done ? 'Copied' : text}
     </button>
   );
 }
 
-function JoinLink({ url }: { url: string }) {
+function MeetingLinks({ m }: { m: MeetingInfo }) {
   return (
-    <a
-      href={url}
-      target="_blank"
-      rel="noreferrer"
-      className="inline-flex items-center gap-1.5 rounded-lg bg-[#008069] px-2.5 py-1.5 text-xs font-semibold text-white hover:bg-[#075e54]"
-    >
-      <ExternalLink size={13} /> Open Zoom
-    </a>
+    <div className="mt-3 space-y-2">
+      {m.teamUrl && (
+        <div className="flex flex-wrap items-center gap-2">
+          <a
+            href={m.teamUrl}
+            target="_blank"
+            rel="noreferrer"
+            className="inline-flex items-center gap-1.5 rounded-lg bg-[#008069] px-2.5 py-1.5 text-xs font-semibold text-white hover:bg-[#075e54]"
+          >
+            <Users size={13} /> Join as team
+          </a>
+          <CopyLink url={m.teamUrl} text="Copy team link" />
+        </div>
+      )}
+      <div className="flex flex-wrap items-center gap-2">
+        {!m.teamUrl && (
+          <a
+            href={m.joinUrl}
+            target="_blank"
+            rel="noreferrer"
+            className="inline-flex items-center gap-1.5 rounded-lg bg-[#008069] px-2.5 py-1.5 text-xs font-semibold text-white hover:bg-[#075e54]"
+          >
+            <ExternalLink size={13} /> Open Zoom
+          </a>
+        )}
+        <CopyLink url={m.joinUrl} text="Copy client link" />
+      </div>
+      {m.teamUrl && <p className="text-[11px] text-slate-500">Team members use the team link, so the AI knows they are from our team.</p>}
+    </div>
   );
 }
 
-function MeetingNotes({ record, ended }: { record: MeetingRecord; ended: boolean }) {
-  const [open, setOpen] = useState(false);
-  if (record.status === 'pending') {
-    return ended ? <p className="mt-3 text-xs text-slate-500">The AI is preparing the notes of this meeting…</p> : null;
-  }
-  if (record.status === 'none') return <p className="mt-3 text-xs text-slate-500">Nothing was said in this meeting, so there are no notes.</p>;
+function TranscriptDialog({ m, onClose }: { m: MeetingInfo; onClose: () => void }) {
+  const [record, setRecord] = useState<MeetingRecord | undefined>(m.record?.status === 'done' && m.record.transcript ? m.record : undefined);
+  const [tab, setTab] = useState<'transcript' | 'notes'>('transcript');
+  const [error, setError] = useState('');
+
+  useEffect(() => {
+    if (record && record.status !== 'pending') return;
+    let stop = false;
+    let timer: ReturnType<typeof setTimeout>;
+    const fetchIt = () =>
+      autopilotApi
+        .meetingTranscript(m.convId, m.zoomMeetingId)
+        .then((r) => {
+          if (stop) return;
+          setRecord(r);
+          if (r.status === 'pending') timer = setTimeout(fetchIt, 8000);
+        })
+        .catch((e: Error) => !stop && setError(e.message));
+    void fetchIt();
+    return () => {
+      stop = true;
+      clearTimeout(timer);
+    };
+  }, [m.convId, m.zoomMeetingId]);
+
+  useEffect(() => {
+    const esc = (e: KeyboardEvent) => e.key === 'Escape' && onClose();
+    document.addEventListener('keydown', esc);
+    return () => document.removeEventListener('keydown', esc);
+  }, [onClose]);
+
+  const text = (tab === 'transcript' ? record?.transcript : record?.notes) ?? '';
+  const download = () => {
+    const all = `${m.clientName} · ${uaeTime(m.start)} UAE\n\n${record?.notes ?? ''}\n\nTranscript\n${record?.transcript ?? ''}`;
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(new Blob([all], { type: 'text/plain;charset=utf-8' }));
+    a.download = `meeting-${m.clientName.replace(/[^\w-]+/g, '-')}-${m.start.slice(0, 10)}.txt`;
+    a.click();
+    URL.revokeObjectURL(a.href);
+  };
+
   return (
-    <div className="mt-3 rounded-lg bg-slate-50 p-3 ring-1 ring-slate-200">
-      <p className="flex items-center gap-1.5 text-xs font-bold text-slate-800">
-        <FileText size={13} className="text-[#00a884]" /> Meeting notes
-      </p>
-      <p dir="auto" className="mt-2 whitespace-pre-line text-sm leading-relaxed text-slate-700">
-        {record.notes}
-      </p>
-      {record.transcript && (
-        <>
-          <button
-            type="button"
-            aria-expanded={open}
-            onClick={() => setOpen((o) => !o)}
-            className="mt-3 cursor-pointer text-xs font-semibold text-[#008069] underline"
-          >
-            {open ? 'Hide full transcript' : 'Show full transcript'}
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/40 p-4" onClick={onClose}>
+      <div
+        role="dialog"
+        aria-modal="true"
+        aria-label={`Transcript of the meeting with ${m.clientName}`}
+        className="flex max-h-[85vh] w-full max-w-2xl flex-col rounded-2xl bg-white shadow-2xl"
+        onClick={(e) => e.stopPropagation()}
+      >
+        <div className="flex items-start justify-between gap-3 border-b border-slate-100 px-5 py-4">
+          <div>
+            <p className="font-bold text-slate-900">Meeting with {m.clientName}</p>
+            <p className="text-xs text-slate-500">{uaeTime(m.start)} UAE</p>
+          </div>
+          <button type="button" aria-label="Close" onClick={onClose} className="cursor-pointer rounded-lg p-1 text-slate-500 hover:bg-slate-100">
+            <X size={18} />
           </button>
-          {open && (
-            <p dir="auto" className="mt-2 max-h-96 overflow-y-auto whitespace-pre-line rounded-md bg-white p-3 text-xs leading-relaxed text-slate-700 ring-1 ring-slate-200">
-              {record.transcript}
-            </p>
-          )}
-        </>
-      )}
+        </div>
+        {record?.status === 'done' ? (
+          <>
+            <div className="flex items-center justify-between gap-2 px-5 pt-3">
+              <div className="flex gap-1 rounded-lg bg-slate-100 p-1 text-xs font-semibold">
+                {(['transcript', 'notes'] as const).map((t) => (
+                  <button
+                    key={t}
+                    type="button"
+                    onClick={() => setTab(t)}
+                    className={`cursor-pointer rounded-md px-3 py-1.5 ${tab === t ? 'bg-white text-[#075e54] shadow-sm' : 'text-slate-500'}`}
+                  >
+                    {t === 'transcript' ? 'Transcript' : 'Notes'}
+                  </button>
+                ))}
+              </div>
+              <button type="button" onClick={download} className="inline-flex cursor-pointer items-center gap-1.5 text-xs font-semibold text-slate-600 hover:text-slate-900">
+                <Download size={13} /> Download
+              </button>
+            </div>
+            <div className="min-h-0 flex-1 space-y-2 overflow-y-auto px-5 py-4">
+              {tab === 'transcript' ? (
+                text.split('\n').map((line, i) => {
+                  const p = /^\[([\d:]+)\] ([^:]+): (.*)$/.exec(line);
+                  return p ? (
+                    <p key={i} dir="auto" className="text-sm leading-relaxed text-slate-700">
+                      <span className="mr-2 text-xs text-slate-400">{p[1]}</span>
+                      <strong className={p[2].endsWith('(AI)') ? 'text-[#008069]' : 'text-slate-900'}>{p[2]}:</strong> {p[3]}
+                    </p>
+                  ) : (
+                    <p key={i} dir="auto" className="text-sm text-slate-700">
+                      {line}
+                    </p>
+                  );
+                })
+              ) : (
+                <p dir="auto" className="whitespace-pre-line text-sm leading-relaxed text-slate-700">
+                  {text || 'No notes were written for this meeting.'}
+                </p>
+              )}
+            </div>
+          </>
+        ) : (
+          <div className="px-5 py-8 text-sm text-slate-600">
+            {error ? (
+              <p className="text-rose-700">{error}</p>
+            ) : record?.status === 'none' ? (
+              'There is no transcript for this meeting. Nothing was said, or the call was not recorded.'
+            ) : (
+              <p className="flex items-center gap-2">
+                <Loader2 size={15} className="animate-spin" />
+                {m.record?.status === 'done' ? 'Loading the transcript…' : 'Preparing the transcript. This can take a minute or two.'}
+              </p>
+            )}
+          </div>
+        )}
+      </div>
     </div>
   );
 }
@@ -116,6 +221,8 @@ export function MeetingsSection({
   const [sendWhatsApp, setSendWhatsApp] = useState(true);
   const [aiChoice, setAiChoice] = useState<boolean | null>(null);
   const [sending, setSending] = useState('');
+  const [viewing, setViewing] = useState<MeetingInfo | null>(null);
+  const [search, setSearch] = useState('');
   const recallOn = live ? live.recall : false;
   const withAi = recallOn && (aiChoice ?? store.data.settings.zoomVoiceAgent);
   const [busy, setBusy] = useState<'' | 'plan' | 'create'>('');
@@ -135,7 +242,11 @@ export function MeetingsSection({
   }, []);
   useEffect(load, [load]);
   useLiveRefresh(['conversations'], load, 3000);
-  const watching = (meetings ?? []).some((m) => m.record?.status === 'pending' && m.phase !== 'upcoming');
+  const watching = (meetings ?? []).some((m) => !m.past && m.record?.status === 'pending' && m.phase !== 'upcoming');
+  const closeView = useCallback(() => {
+    setViewing(null);
+    load();
+  }, [load]);
   useEffect(() => {
     if (!watching) return;
     const t = setInterval(() => void autopilotApi.meetings().then(setMeetings).catch(() => undefined), 30_000);
@@ -222,10 +333,14 @@ export function MeetingsSection({
   const clash = chosen?.meetingEndsAt && Date.parse(chosen.meetingEndsAt) > Date.now() ? chosen.meetingStartsAt : undefined;
   const upcoming = (meetings ?? []).filter((m) => m.phase !== 'ended');
   const past = (meetings ?? []).filter((m) => m.phase === 'ended').reverse();
+  const q = search.trim().toLowerCase();
+  const history = q
+    ? past.filter((m) => [m.clientName, m.clientPhone, m.title, m.agenda, m.record?.notes].some((v) => v?.toLowerCase().includes(q)))
+    : past;
   const sample = clients.find((c) => c.clientName)?.clientName.split(/\s+/)[0] || 'Ahmed';
 
   const card = (m: MeetingInfo) => (
-    <li key={m.convId} className="px-5 py-4">
+    <li key={`${m.convId}:${m.zoomMeetingId}`} className="px-5 py-4">
       <div className="flex flex-wrap items-start justify-between gap-2">
         <div className="min-w-0">
           <p className="font-semibold text-slate-900">{m.clientName}</p>
@@ -246,22 +361,37 @@ export function MeetingsSection({
           {m.ai.code === 'in_waiting_room' ? '. Admit it in Zoom.' : ''}
         </p>
       )}
-      {m.record && <MeetingNotes record={m.record} ended={m.phase === 'ended'} />}
+      {m.record?.status === 'done' && m.record.notes && (
+        <p dir="auto" className="mt-2 line-clamp-3 whitespace-pre-line text-xs leading-relaxed text-slate-600">
+          {m.record.notes.replace(/^Summary:\s*/, '')}
+        </p>
+      )}
+      {m.phase === 'ended' &&
+        (m.recorded && m.record?.status !== 'none' ? (
+          <button
+            type="button"
+            onClick={() => setViewing(m)}
+            className="mt-3 inline-flex cursor-pointer items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-semibold text-[#075e54] hover:bg-slate-50"
+          >
+            <FileText size={13} /> View transcript
+          </button>
+        ) : (
+          <p className="mt-2 text-xs text-slate-400">No transcript for this meeting.</p>
+        ))}
       {m.phase !== 'ended' && (
-        <div className="mt-3 flex flex-wrap gap-2">
-          <JoinLink url={m.joinUrl} />
-          <CopyLink url={m.joinUrl} />
+        <>
+          <MeetingLinks m={m} />
           {recallOn && (!m.ai || m.ai.code === 'fatal') && Date.parse(m.end) > Date.now() && (
             <button
               type="button"
               disabled={Boolean(sending)}
               onClick={() => void sendAi(m.convId)}
-              className="inline-flex cursor-pointer items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-50 disabled:opacity-50"
+              className="mt-2 inline-flex cursor-pointer items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-50 disabled:opacity-50"
             >
               {sending === m.convId ? <Loader2 size={13} className="animate-spin" /> : <Bot size={13} />} Send AI receptionist
             </button>
           )}
-        </div>
+        </>
       )}
     </li>
   );
@@ -300,10 +430,7 @@ export function MeetingsSection({
               : 'Share the link with the client yourself.'}
           </p>
           {created.meeting.ai && <p className="mt-1 text-sm text-emerald-800">The AI receptionist will join and greet the client.</p>}
-          <div className="mt-3 flex flex-wrap gap-2">
-            <JoinLink url={created.meeting.joinUrl} />
-            <CopyLink url={created.meeting.joinUrl} />
-          </div>
+          <MeetingLinks m={created.meeting} />
         </section>
       )}
 
@@ -533,14 +660,31 @@ export function MeetingsSection({
               <p className="px-5 py-6 text-sm text-slate-500">No upcoming meetings.</p>
             )}
           </section>
-          {past.length > 0 && (
-            <section className="soft-card overflow-hidden">
-              <h2 className="border-b border-slate-100 px-5 py-4 font-bold text-slate-900">Past 7 days</h2>
-              <ul className="divide-y divide-slate-100">{past.map(card)}</ul>
-            </section>
-          )}
+          <section className="soft-card overflow-hidden">
+            <div className="border-b border-slate-100 px-5 py-4">
+              <h2 className="font-bold text-slate-900">Meeting history</h2>
+              {past.length > 0 && (
+                <input
+                  type="search"
+                  aria-label="Search meeting history"
+                  placeholder="Search by client or topic"
+                  value={search}
+                  onChange={(e) => setSearch(e.target.value)}
+                  className={`${input} mt-3`}
+                />
+              )}
+            </div>
+            {meetings === null ? (
+              <p className="px-5 py-6 text-sm text-slate-400">Loading…</p>
+            ) : history.length ? (
+              <ul className="max-h-[40rem] divide-y divide-slate-100 overflow-y-auto">{history.map(card)}</ul>
+            ) : (
+              <p className="px-5 py-6 text-sm text-slate-500">{q ? 'No meetings match your search.' : 'No past meetings yet.'}</p>
+            )}
+          </section>
         </div>
       </div>
+      {viewing && <TranscriptDialog m={viewing} onClose={closeView} />}
     </div>
   );
 }

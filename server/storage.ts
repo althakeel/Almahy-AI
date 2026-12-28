@@ -1,4 +1,4 @@
-import { mkdir, readFile, rename, stat, writeFile } from 'node:fs/promises';
+import { mkdir, readFile, rename, rm, stat, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import type { ActivityEntry, Conversation, TrainingFile } from '../src/autopilot/types';
 import type { TrainingData } from '../src/training/store';
@@ -232,7 +232,20 @@ export class Storage {
       const target = this.file(name);
       const tmp = `${target}.${process.pid}.${Math.random().toString(36).slice(2, 8)}.tmp`;
       await writeFile(tmp, JSON.stringify(this.cache[name]), 'utf8');
-      await rename(tmp, target);
+      // Windows briefly locks files that another program is reading.
+      for (let i = 0; ; i++) {
+        try {
+          await rename(tmp, target);
+          break;
+        } catch (e) {
+          const code = (e as NodeJS.ErrnoException).code;
+          if (i >= 8 || (code !== 'EPERM' && code !== 'EBUSY' && code !== 'EACCES')) {
+            await rm(tmp, { force: true }).catch(() => undefined);
+            throw e;
+          }
+          await new Promise((r) => setTimeout(r, 50 * (i + 1)));
+        }
+      }
     });
     const saved = next.then(async () => {
       if (!this.remote) return;

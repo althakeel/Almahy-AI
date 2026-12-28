@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { ExternalLink, Eye, EyeOff, FolderOpen, Loader2, MessageCircle, Mic, Sparkles, Trash2, Video } from 'lucide-react';
+import { Database, ExternalLink, Eye, EyeOff, FolderOpen, Loader2, MessageCircle, Mic, Sparkles, Trash2, Video } from 'lucide-react';
 import type { LucideIcon } from 'lucide-react';
 import { connectionsApi } from '../autopilot/client';
 import type { AutopilotStatus, ConnectionField } from '../autopilot/types';
@@ -489,6 +489,84 @@ function RecallCard({ fields, onFields }: { fields: ConnectionField[]; onFields:
   );
 }
 
+const MONGO_FIELDS: FieldDef[] = [
+  { key: 'MONGODB_PASSWORD', label: 'Database password', placeholder: 'Password of almahy_user', secret: true },
+  {
+    key: 'MONGODB_URI',
+    label: 'Connection string',
+    placeholder: 'mongodb+srv://almahy_user:<db_password>@almahyai.dritmm.mongodb.net/',
+    secret: true,
+    optional: true,
+    help: 'Leave empty to use the almahyai cluster.',
+  },
+];
+
+function MongoCard({ fields, onFields }: { fields: ConnectionField[]; onFields: (f: ConnectionField[]) => void }) {
+  const byKey = useMemo(() => new Map(fields.map((f) => [f.key, f])), [fields]);
+  const [values, setValues] = useState<Record<string, string>>({ MONGODB_PASSWORD: '', MONGODB_URI: '' });
+  const [busy, setBusy] = useState(false);
+  const [result, setResult] = useState<{ ok: boolean; detail: string } | null>(null);
+  const saved = MONGO_FIELDS.some((d) => byKey.get(d.key)?.set);
+  const typed = MONGO_FIELDS.some((d) => values[d.key].trim());
+  const state = result ? (result.ok ? 'connected' : 'failed') : saved ? 'untested' : 'empty';
+
+  const saveAndTest = async () => {
+    setBusy(true);
+    try {
+      const diff = Object.fromEntries(Object.entries(values).filter(([, v]) => v.trim()).map(([k, v]) => [k, v.trim()]));
+      if (Object.keys(diff).length) {
+        onFields(await connectionsApi.save(diff));
+        setValues({ MONGODB_PASSWORD: '', MONGODB_URI: '' });
+      }
+      setResult(await connectionsApi.testMongo());
+    } catch (e) {
+      setResult({ ok: false, detail: (e as Error).message });
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return (
+    <section className="soft-card overflow-hidden">
+      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-200 px-6 py-4">
+        <div className="flex items-center gap-3">
+          <span className="grid h-10 w-10 place-items-center rounded-xl bg-emerald-50 text-emerald-700">
+            <Database size={20} />
+          </span>
+          <div>
+            <h2 className="font-bold text-slate-900">Meeting transcripts (MongoDB)</h2>
+            <p className="text-xs text-slate-500">Zoom meeting transcripts and notes are saved in MongoDB.</p>
+          </div>
+        </div>
+        <StatusPill state={state} />
+      </div>
+      <div className="grid gap-6 p-6 lg:grid-cols-[1fr_1.1fr]">
+        <ol className="list-decimal space-y-2 pl-5 text-sm leading-relaxed text-slate-600">
+          <li>
+            In MongoDB Atlas, open <strong>Network Access</strong> and allow access from anywhere (<code>0.0.0.0/0</code>), so the live website can connect.
+          </li>
+          <li>
+            Enter the password of the database user <strong>almahy_user</strong> and press <strong>Save and test</strong>.
+          </li>
+        </ol>
+        <div className="space-y-3.5">
+          {MONGO_FIELDS.map((d) => (
+            <FieldInput key={d.key} def={d} field={byKey.get(d.key)} value={values[d.key]} onChange={(v) => setValues((x) => ({ ...x, [d.key]: v }))} />
+          ))}
+          <button onClick={saveAndTest} disabled={busy || (!saved && !typed)} className="btn-primary inline-flex items-center gap-2 rounded-lg px-4 py-2 text-sm font-semibold">
+            {busy && <Loader2 size={14} className="animate-spin" />} Save and test
+          </button>
+          {result && (
+            <p className={`rounded-lg px-3 py-2.5 text-sm ring-1 ${result.ok ? 'bg-emerald-50 text-emerald-800 ring-emerald-200' : 'bg-rose-50 text-rose-700 ring-rose-200'}`}>
+              {result.detail}
+            </p>
+          )}
+        </div>
+      </div>
+    </section>
+  );
+}
+
 const GREEN_FIELDS: FieldDef[] = [
   { key: 'GREENAPI_ID_INSTANCE', label: 'Instance ID (idInstance)', placeholder: 'e.g. 7103123456' },
   { key: 'GREENAPI_TOKEN', label: 'API token (apiTokenInstance)', placeholder: 'Paste the API token', secret: true },
@@ -833,6 +911,7 @@ export function ConnectionsSection({
       {fields && <RelevanceCard fields={fields} onFields={setFields} store={store} />}
       {fields && <ZoomCard fields={fields} onFields={setFields} />}
       {fields && <RecallCard fields={fields} onFields={setFields} />}
+      {fields && <MongoCard fields={fields} onFields={setFields} />}
       {fields && <ImageKitCard fields={fields} onFields={setFields} />}
       {fields && <GoogleCard fields={fields} onFields={setFields} store={store} />}
 

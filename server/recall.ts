@@ -126,7 +126,7 @@ export function receptionistInstructions(
     '',
     'WHAT TO FIND OUT (gently, through conversation)',
     `What happened, roughly when, who the other party is, any amounts involved, any deadlines or court dates, and which documents they have (contract, Emirates ID, notices, receipts). When you have the picture, summarise it back in two sentences and ask if you got it right.`,
-    `When someone from ${s.firmName} introduces themselves as a member of the firm, give them a quick two or three sentence summary, say goodbye, and then stay silent unless someone speaks to you by name.`,
+    `Team members join through a separate team link, and you will be told their name when one arrives. When a team member arrives, or someone from ${s.firmName} introduces themselves as a member of the firm, give them a quick two or three sentence summary, say goodbye, and then stay silent unless someone speaks to you by name.`,
     '- Refer to the firm\'s people as "our team" and do not name individual staff.',
     '',
     'RULES',
@@ -194,11 +194,37 @@ export function recallWebhookToken(cfg: ServerConfig): string {
   return createHmac('sha256', cfg.recall.apiKey).update('almahy-recall-webhook').digest('hex');
 }
 
+const LIVE_ORIGINS = ['https://ai.almahy.com', 'https://almahy-ai.vercel.app'];
+
+let knownOrigin: { at: number; origin: string } | null = null;
+
+/** The public address of the live site that currently answers. */
+export async function publicOrigin(cfg: ServerConfig): Promise<string> {
+  if (knownOrigin && Date.now() - knownOrigin.at < 10 * 60_000) return knownOrigin.origin;
+  const url = await webhookUrl(cfg);
+  const origin = url.slice(0, url.indexOf(RECALL_WEBHOOK_PATH));
+  knownOrigin = { at: Date.now(), origin };
+  return origin;
+}
+
 /** Recall.ai can only call a public address, so meetings booked on the office computer report to the live site. */
-function webhookUrl(cfg: ServerConfig): string {
+async function webhookUrl(cfg: ServerConfig): Promise<string> {
   const domain = process.env.VERCEL_ENV === 'production' ? process.env.VERCEL_PROJECT_PRODUCTION_URL : '';
-  const origin = cfg.publicUrl || (domain ? `https://${domain}` : 'https://ai.almahy.com');
-  return `${origin}${RECALL_WEBHOOK_PATH}?token=${recallWebhookToken(cfg)}`;
+  const query = `${RECALL_WEBHOOK_PATH}?token=${recallWebhookToken(cfg)}`;
+  const origins = [...new Set([cfg.publicUrl, domain && `https://${domain}`, ...LIVE_ORIGINS].filter(Boolean) as string[])];
+  // Use the first address that answers, so a broken domain does not leave the AI silent.
+  for (const origin of origins) {
+    const ok = await fetch(`${origin}${query}`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: '{}',
+      signal: AbortSignal.timeout(5000),
+    })
+      .then(async (r) => r.ok && (await r.text()) === 'OK')
+      .catch(() => false);
+    if (ok) return `${origin}${query}`;
+  }
+  return `${origins[0]}${query}`;
 }
 
 export interface RecallJoin {
@@ -285,23 +311,149 @@ export async function greetClient(cfg: ServerConfig, botId: string): Promise<boo
   });
 }
 
+export const TEAM_JOIN_PATH = '/api/team-join';
+
+export function teamToken(cfg: ServerConfig, convId: string, meetingId: string): string {
+  return createHmac('sha256', cfg.recall.apiKey).update(`almahy-team:${convId}:${meetingId}`).digest('hex').slice(0, 32);
+}
+
+/** Path of the team member's own link to a meeting. */
+export function teamLink(cfg: ServerConfig, convId: string, meetingId: string): string {
+  const q = new URLSearchParams({ c: convId, m: meetingId, t: teamToken(cfg, convId, meetingId) });
+  return `${TEAM_JOIN_PATH}?${q}`;
+}
+
+/** Tells the AI in the call that someone from the firm is joining. Returns false if the AI is not in the call yet. */
+export async function tellTeamJoined(cfg: ServerConfig, botId: string, name: string): Promise<boolean> {
+  if (!cfg.openaiKey) return false;
+  const callId = await voiceCallId(cfg, botId);
+  if (!callId) return false;
+  const url = `${cfg.openaiBaseUrl.replace(/^http/, 'ws')}/realtime?call_id=${encodeURIComponent(callId)}`;
+  return new Promise<boolean>((resolve) => {
+    const ws = new WebSocket(url, { headers: { Authorization: `Bearer ${cfg.openaiKey}` } });
+    let settled = false;
+    const done = (ok: boolean) => {
+      if (settled) return;
+      settled = true;
+      clearTimeout(timer);
+      ws.close();
+      resolve(ok);
+    };
+    const timer = setTimeout(() => done(false), 8000);
+    ws.on('open', () =>
+      ws.send(
+        JSON.stringify({
+          type: 'conversation.item.create',
+          item: {
+            type: 'message',
+            role: 'system',
+            content: [
+              {
+                type: 'input_text',
+                text: `${name} is a member of our firm's team and is joining this call now through the team link. Treat ${name} as a colleague, not as the client. When ${name} speaks, briefly welcome them, give a two or three sentence summary of what the client has said so far, hand the call over to them, and then stay silent unless someone speaks to you by name.`,
+              },
+            ],
+          },
+        })
+      )
+    );
+    ws.on('message', (raw) => {
+      const type = (() => {
+        try {
+          return (JSON.parse(String(raw)) as { type?: string }).type;
+        } catch {
+          return '';
+        }
+      })();
+      if (type === 'conversation.item.added' || type === 'conversation.item.created' || type === 'conversation.item.done') done(true);
+      else if (type === 'error') done(false);
+    });
+    ws.on('error', () => done(false));
+    ws.on('close', () => done(false));
+  });
+}
+
 export interface TranscriptLine {
   speaker: string;
   at: number;
   text: string;
 }
 
+interface Artifact {
+  status?: { code?: string };
+  data?: { download_url?: string | null };
+}
+
+interface Recording {
+  id: string;
+  started_at?: string | null;
+  completed_at?: string | null;
+  media_shortcuts?: { transcript?: Artifact | null; video_mixed?: Artifact | null; meeting_metadata?: { data?: { title?: string } } | null };
+}
+
+interface Bot {
+  id: string;
+  join_at?: string;
+  metadata?: { conversation?: string };
+  meeting_url?: { meeting_id?: string } | string;
+  status_changes?: { code: string; created_at?: string }[];
+  recordings?: Recording[];
+}
+
+/** Earlier AI calls, so meetings from before the history was kept can still be listed. */
+export async function pastBots(cfg: ServerConfig) {
+  const out: { botId: string; convId: string; meetingId: string; start: string; end: string; recorded: boolean; title?: string }[] = [];
+  let path = '/bot/';
+  for (let page = 0; page < 5 && path; page++) {
+    const j = await recallFetch(cfg, path, { method: 'GET' });
+    for (const b of (j.results as Bot[] | undefined) ?? []) {
+      const convId = b.metadata?.conversation;
+      const meetingId = typeof b.meeting_url === 'object' ? b.meeting_url?.meeting_id : '';
+      if (!convId || !meetingId || !b.join_at) continue;
+      const rec = b.recordings?.[0];
+      const start = rec?.started_at || b.join_at;
+      const end = rec?.completed_at || new Date(Date.parse(start) + 30 * 60_000).toISOString();
+      const m = rec?.media_shortcuts;
+      out.push({
+        botId: b.id,
+        convId,
+        meetingId: String(meetingId),
+        start,
+        end,
+        recorded: Boolean(m?.transcript || m?.video_mixed?.data?.download_url),
+        title: m?.meeting_metadata?.data?.title || undefined,
+      });
+    }
+    const next = typeof j.next === 'string' ? j.next : '';
+    path = next.includes('/api/v1') ? next.slice(next.indexOf('/api/v1') + 7) : '';
+  }
+  return out;
+}
+
 /** The written record of a finished call, or null while Recall.ai is still preparing it. */
-export async function botTranscript(cfg: ServerConfig, botId: string): Promise<TranscriptLine[] | null> {
-  const j = await recallFetch(cfg, `/bot/${encodeURIComponent(botId)}/`, { method: 'GET' });
-  const changes = (j.status_changes as { code: string }[] | undefined) ?? [];
+export async function botTranscript(cfg: ServerConfig, botId: string, create = false): Promise<TranscriptLine[] | null> {
+  const j = (await recallFetch(cfg, `/bot/${encodeURIComponent(botId)}/`, { method: 'GET' })) as unknown as Bot;
+  const changes = j.status_changes ?? [];
   const last = changes[changes.length - 1]?.code;
   if (!last || !['done', 'analysis_done', 'media_expired', 'fatal'].includes(last)) return null;
-  const recordings =
-    (j.recordings as { media_shortcuts?: { transcript?: { status?: { code?: string }; data?: { download_url?: string } } | null } }[] | undefined) ?? [];
+  const recordings = j.recordings ?? [];
   const lines: TranscriptLine[] = [];
   for (const rec of recordings) {
-    const t = rec.media_shortcuts?.transcript;
+    let t = rec.media_shortcuts?.transcript;
+    if (!t && create && rec.media_shortcuts?.video_mixed?.data?.download_url) {
+      const listed = await recallFetch(cfg, `/transcript/?recording_id=${encodeURIComponent(rec.id)}`, { method: 'GET' });
+      t = ((listed.results as Artifact[] | undefined) ?? [])[0];
+      if (!t) {
+        await recallFetch(cfg, `/recording/${encodeURIComponent(rec.id)}/create_transcript/`, {
+          method: 'POST',
+          body: JSON.stringify({
+            provider: { recallai_async: { language_code: 'auto' } },
+            diarization: { use_separate_streams_when_available: true },
+          }),
+        });
+        return null;
+      }
+    }
     if (!t) continue;
     if (t.status?.code === 'processing') return null;
     if (!t.data?.download_url) continue;
@@ -333,7 +485,10 @@ export async function scheduleReceptionist(
     webhook?: boolean;
   }
 ): Promise<string> {
-  const joinAt = Math.max(opts.startMs - EARLY_JOIN_MS, Date.now() + 30_000);
+  // A meeting starting within minutes gets the AI straight away, as people often join early.
+  const soon = opts.startMs - Date.now() < 10 * 60_000;
+  const joinAt = soon ? Date.now() : opts.startMs - EARLY_JOIN_MS;
+  const hook = opts.webhook === false ? '' : `${await publicOrigin(cfg)}${RECALL_WEBHOOK_PATH}?token=${recallWebhookToken(cfg)}`;
   const j = await recallFetch(cfg, '/bot/', {
     method: 'POST',
     body: JSON.stringify({
@@ -351,7 +506,7 @@ export async function scheduleReceptionist(
           provider: { recallai_streaming: { mode: 'prioritize_accuracy', language_code: 'auto' } },
           diarization: { use_separate_streams_when_available: true },
         },
-        ...(opts.webhook === false ? {} : { realtime_endpoints: [{ type: 'webhook', url: webhookUrl(cfg), events: ['participant_events.join'] }] }),
+        ...(hook ? { realtime_endpoints: [{ type: 'webhook', url: hook, events: ['participant_events.join'] }] } : {}),
       },
       output_media: { audio: { kind: 'openai', config: { session: voiceSession(opts.instructions) } } },
     }),

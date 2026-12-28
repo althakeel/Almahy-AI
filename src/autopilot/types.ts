@@ -47,6 +47,12 @@ export interface MeetingInfo {
   ai?: { code: string; label: string; detail?: string };
   summary?: 'pending' | 'done' | 'none';
   record?: MeetingRecord;
+  /** An earlier meeting of this client, replaced by a newer one. */
+  past?: boolean;
+  /** The call was recorded, so a transcript can be shown or made. */
+  recorded?: boolean;
+  /** Link for the firm's own people, so the AI knows who is from the team. */
+  teamUrl?: string;
   title?: string;
   agenda?: string;
   notes?: string;
@@ -60,6 +66,20 @@ export interface MeetingRecord {
   /** One line per turn: "Name: what they said". */
   transcript?: string;
   checkedAt?: string;
+  /** When staff asked for this transcript. */
+  requested?: string;
+  /** The transcript is kept in MongoDB. */
+  stored?: 'mongo';
+}
+
+export interface PastMeeting {
+  zoomMeetingId: string;
+  start: string;
+  end: string;
+  joinUrl: string;
+  botId?: string;
+  brief?: { title: string; agenda: string; notes: string };
+  record?: MeetingRecord;
 }
 
 /** A Zoom meeting the AI prepared from what staff typed. Staff check it before it is created. */
@@ -143,6 +163,9 @@ export interface Conversation {
   /** The bot that already greeted the client. */
   recallGreeted?: string;
   meetingRecord?: MeetingRecord;
+  meetingHistory?: PastMeeting[];
+  /** Team members who opened the team link for the current meeting. */
+  meetingTeam?: { name: string; at: string; told?: boolean }[];
   meetingStartsAt?: string;
   zoomJoinUrl?: string;
   summaryCheckedAt?: string;
@@ -159,7 +182,7 @@ export interface Conversation {
   externalUpdatedAt?: string;
 }
 
-export type ConversationSummary = Omit<Conversation, 'messages' | 'seenIds' | 'pendingSlots' | 'meetingRecord'> & {
+export type ConversationSummary = Omit<Conversation, 'messages' | 'seenIds' | 'pendingSlots' | 'meetingRecord' | 'meetingHistory'> & {
   lastText: string;
   lastFrom: MessageAuthor;
   /** False when the last staff or AI message was not delivered to WhatsApp. */

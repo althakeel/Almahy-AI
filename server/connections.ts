@@ -39,6 +39,8 @@ export const CONNECTION_KEYS = {
   IMAGEKIT_PRIVATE_KEY: { secret: true },
   IMAGEKIT_URL_ENDPOINT: { secret: false },
   IMAGEKIT_ID: { secret: false },
+  MONGODB_URI: { secret: true },
+  MONGODB_PASSWORD: { secret: true },
   PUBLIC_URL: { secret: false },
 } as const;
 

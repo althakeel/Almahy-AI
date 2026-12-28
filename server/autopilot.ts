@@ -1,7 +1,8 @@
 import type { ServerConfig } from './config';
 import { googleReady, recallReady, zoomReady } from './config';
-import { botConversation, botState, botTranscript, dismissBot, greetClient, receptionistInstructions, scheduleReceptionist } from './recall';
+import { botConversation, botState, botTranscript, pastBots, dismissBot, greetClient, publicOrigin, receptionistInstructions, scheduleReceptionist, teamLink, tellTeamJoined } from './recall';
 import type { RecallJoin, TranscriptLine } from './recall';
+import { loadTranscript, mongoReady, saveTranscript } from './mongo';
 import { Storage } from './storage';
 import { callProvider, providerReady } from './providers';
 import { downloadIncoming, lineReady, markRead, notifyStaff, sendFile, sendText } from './whatsapp';
@@ -39,7 +40,7 @@ import type { Decision, Lang, QA, TrainingData, WhatsAppRoute } from '../src/tra
 import { askAssistantAi } from '../src/training/ai';
 import type { ChatTurn, ModelCaller } from '../src/training/ai';
 import { detectStyle } from '../src/training/language';
-import type { Conversation, ConvMedia, ConvMessage, MeetingInfo, MeetingDraftResult, Slot } from '../src/autopilot/types';
+import type { Conversation, ConvMedia, ConvMessage, MeetingInfo, MeetingDraftResult, MeetingRecord, PastMeeting, Slot } from '../src/autopilot/types';
 
 export interface Incoming {
   lineId: string;
@@ -1078,7 +1079,7 @@ export class Autopilot {
       if (conv.lineId !== MEETING_LINE) this.sheets.logConversation(cfg, conv);
       const invite = conv.messages.slice(before).find((m) => m.from === 'ai');
       const sent = Boolean(invite && invite.delivered !== false);
-      const meeting = (await this.meetings()).find((m) => m.convId === conv.id);
+      const meeting = (await this.meetings()).find((m) => m.convId === conv.id && !m.past);
       if (!meeting) throw new Error('The meeting was created but could not be loaded. Refresh the page.');
       return { meeting, sent, problem: sendWhatsApp && !sent ? invite?.note || 'The WhatsApp message was not sent.' : undefined };
     });
@@ -1110,6 +1111,18 @@ export class Autopilot {
     try {
       let joinUrl = 'https://zoom.us/j/0000000000 (test booking: nothing was created)';
       if (!conv.test) {
+        const prev: PastMeeting | undefined =
+          conv.zoomMeetingId && conv.meetingEndsAt
+            ? {
+                zoomMeetingId: conv.zoomMeetingId,
+                start: conv.meetingStartsAt ?? new Date(Date.parse(conv.meetingEndsAt) - 30 * 60_000).toISOString(),
+                end: conv.meetingEndsAt,
+                joinUrl: conv.zoomJoinUrl ?? `https://zoom.us/j/${conv.zoomMeetingId}`,
+                botId: conv.recallBotId,
+                brief: conv.meetingBrief,
+                record: conv.meetingRecord,
+              }
+            : undefined;
         // The office Zoom account runs one meeting at a time: an AI still sitting in this chat's previous call
         // would keep that call open and block the new one.
         if (conv.recallBotId && recallReady(cfg)) {
@@ -1125,6 +1138,7 @@ export class Autopilot {
           opts.brief?.agenda ?? ''
         );
         joinUrl = meeting.joinUrl;
+        if (prev) conv.meetingHistory = [...(conv.meetingHistory ?? []).filter((p) => p.zoomMeetingId !== prev.zoomMeetingId), prev].slice(-50);
         conv.zoomMeetingId = meeting.id;
         conv.zoomMeetingUuid = meeting.uuid || undefined;
         conv.meetingStartsAt = slot.start;
@@ -1134,6 +1148,7 @@ export class Autopilot {
         conv.summaryCheckedAt = undefined;
         conv.meetingRecord = undefined;
         conv.recallGreeted = undefined;
+        conv.meetingTeam = undefined;
         const calendarId = conv.calendarId || cfg.google.calendarId;
         if (googleReady(cfg) && calendarId) await createEvent(cfg, calendarId, {
           summary: `Client meeting: ${who}`,
@@ -1206,11 +1221,12 @@ export class Autopilot {
       }
       await this.db.log({ level: 'success', text: `Meeting booked: ${who} with ${conv.staffName}, ${slot.label}.`, convId: conv.id });
       this.sheets.logBooking(cfg, conv, slot.label, minutes, joinUrl);
+      const team = conv.recallBotId && conv.zoomMeetingId ? `${await publicOrigin(cfg)}${teamLink(cfg, conv.id, conv.zoomMeetingId)}` : '';
       await this.tellStaff(
         conv,
         data,
-        `${opts.instant && !opts.manual ? 'URGENT: the client asked to talk NOW. Zoom call starting' : 'New meeting booked for'} ${slot.label} (UAE). Zoom: ${joinUrl}${
-          conv.recallBotId ? '\nThe AI receptionist joins first and takes the details; join when you are ready.' : ''
+        `${opts.instant && !opts.manual ? 'URGENT: the client asked to talk NOW. Zoom call starting' : 'New meeting booked for'} ${slot.label} (UAE). ${
+          team ? `Your team link: ${team}\nThe AI receptionist joins first and takes the details. Use this link so it knows you are from our team.` : `Zoom: ${joinUrl}`
         }${
           briefText && conv.staffPhone ? `\n\n${briefText.slice(0, 1200)}` : ''
         }`
@@ -1285,6 +1301,19 @@ export class Autopilot {
     const cfg = this.getCfg();
     const data = await this.training();
     if (join.name === `${data.settings.assistantName} (AI)`.slice(0, 100)) return;
+    if (join.convId !== 'receptionist-test') {
+      const conv = await this.db.getConversation(join.convId);
+      if (conv?.recallBotId === join.botId && conv.meetingTeam?.length) {
+        await this.announceTeam(join.convId);
+        const who = join.name.trim().toLowerCase();
+        const member = conv.meetingTeam.some((t) => {
+          const n = t.name.toLowerCase();
+          return who && (who === n || who.split(/\s+/)[0] === n.split(/\s+/)[0]);
+        });
+        // A team member arriving first is not greeted as the client.
+        if (member) return;
+      }
+    }
     if (this.greeting.has(join.botId)) return;
     this.greeting.add(join.botId);
     const test = join.convId === 'receptionist-test';
@@ -1310,6 +1339,48 @@ export class Autopilot {
     }
   }
 
+  /** Tells the AI about team members who opened the team link. */
+  private async announceTeam(convId: string) {
+    const cfg = this.getCfg();
+    const conv = await this.db.getConversation(convId);
+    const botId = conv?.recallBotId;
+    const waiting = (conv?.meetingTeam ?? []).filter((t) => !t.told);
+    if (!botId || !waiting.length) return;
+    const told: string[] = [];
+    for (const t of waiting) {
+      if (await tellTeamJoined(cfg, botId, t.name).catch(() => false)) told.push(t.at);
+    }
+    if (!told.length) return;
+    await this.withLock(convId, async () => {
+      const fresh = await this.db.getConversation(convId);
+      if (!fresh || fresh.recallBotId !== botId) return;
+      fresh.meetingTeam = (fresh.meetingTeam ?? []).map((t) => (told.includes(t.at) ? { ...t, told: true } : t));
+      await this.db.putConversation(fresh);
+    });
+  }
+
+  /** The meeting behind a team link, or null when that meeting is over or was replaced. */
+  async teamMeeting(convId: string, meetingId: string): Promise<Conversation | null> {
+    const conv = await this.db.getConversation(convId);
+    if (!conv?.zoomJoinUrl || conv.zoomMeetingId !== meetingId || !conv.meetingEndsAt) return null;
+    if (Date.parse(conv.meetingEndsAt) + 2 * 3600_000 < Date.now()) return null;
+    return conv;
+  }
+
+  async teamJoin(convId: string, meetingId: string, name: string): Promise<string> {
+    const joinUrl = await this.withLock(convId, async () => {
+      const conv = await this.teamMeeting(convId, meetingId);
+      if (!conv) throw new Error('This meeting has ended or was replaced.');
+      const team = (conv.meetingTeam ?? []).filter((t) => t.name.toLowerCase() !== name.toLowerCase());
+      conv.meetingTeam = [...team, { name, at: new Date().toISOString() }].slice(-10);
+      this.push(conv, { from: 'system', text: `${name} joined the Zoom meeting with the team link.` });
+      await this.db.putConversation(conv);
+      return conv.zoomJoinUrl!;
+    });
+    await this.announceTeam(convId);
+    return joinUrl;
+  }
+
   private recording = false;
 
   /** Saves the transcript and AI notes of finished Zoom meetings. */
@@ -1324,7 +1395,7 @@ export class Autopilot {
           c.meetingRecord?.status === 'pending' &&
           c.recallBotId &&
           c.meetingStartsAt &&
-          now > Date.parse(c.meetingStartsAt) &&
+          now > Date.parse(c.meetingStartsAt) - 10 * 60_000 &&
           now - Date.parse(c.meetingRecord.checkedAt ?? '1970-01-01') > RECORD_RETRY_MS
       );
       for (const c of due.slice(0, 3)) {
@@ -1346,12 +1417,20 @@ export class Autopilot {
           }
           lines = null;
         }
+        const record = lines?.length
+          ? await this.keepTranscript(c, {
+              zoomMeetingId: c.zoomMeetingId ?? botId,
+              start: c.meetingStartsAt!,
+              end: c.meetingEndsAt ?? c.meetingStartsAt!,
+              brief: c.meetingBrief,
+            }, notes, transcript)
+          : undefined;
         await this.withLock(c.id, async () => {
           const conv = await this.db.getConversation(c.id);
           if (!conv || conv.recallBotId !== botId || conv.meetingRecord?.status !== 'pending') return;
           const who = conv.clientName || `+${conv.clientPhone}`;
-          if (lines?.length) {
-            conv.meetingRecord = { status: 'done', notes, transcript: transcript.slice(0, 60_000) };
+          if (record) {
+            conv.meetingRecord = record;
             this.push(conv, { from: 'system', text: `Notes from the Zoom meeting with ${who}:\n\n${notes}`, note: 'AI meeting notes' });
             await this.db.log({ level: 'success', text: `Meeting notes saved for ${who}.`, convId: c.id });
             await this.tellStaff(conv, await this.training(), `Meeting notes for ${who}:\n${notes.slice(0, 1500)}`);
@@ -1363,9 +1442,172 @@ export class Autopilot {
           await this.db.putConversation(conv);
         });
       }
+      for (const c of await this.db.listConversations()) {
+        for (const p of c.meetingHistory ?? []) {
+          if (p.record?.status !== 'pending' || !p.botId) continue;
+          if (now - Date.parse(p.record.checkedAt ?? '1970-01-01') < RECORD_RETRY_MS) continue;
+          if (now - Date.parse(p.record.requested ?? p.end) > SUMMARY_GIVE_UP_MS) continue;
+          await this.meetingTranscript(c.id, p.zoomMeetingId, false).catch(() => undefined);
+        }
+      }
     } finally {
       this.recording = false;
     }
+  }
+
+  private botHistory: { at: number; list: Awaited<ReturnType<typeof pastBots>> } | null = null;
+
+  private async earlierBots() {
+    const cfg = this.getCfg();
+    if (!recallReady(cfg)) return [];
+    if (this.botHistory && Date.now() - this.botHistory.at < 5 * 60_000) return this.botHistory.list;
+    try {
+      this.botHistory = { at: Date.now(), list: await pastBots(cfg) };
+    } catch {
+      this.botHistory = { at: Date.now(), list: this.botHistory?.list ?? [] };
+    }
+    return this.botHistory.list;
+  }
+
+  /** Every earlier meeting of a client: saved ones, plus older ones found in the chat and in Recall.ai. */
+  private historyOf(c: Conversation, bots: Awaited<ReturnType<typeof pastBots>>): PastMeeting[] {
+    const found = new Map<string, PastMeeting>();
+    for (const m of c.messages) {
+      const link = /https:\/\/\S*zoom\.us\/j\/(\d+)\S*/.exec(m.text);
+      if (!link || found.has(link[1])) continue;
+      found.set(link[1], {
+        zoomMeetingId: link[1],
+        start: m.at,
+        end: new Date(Date.parse(m.at) + 30 * 60_000).toISOString(),
+        joinUrl: link[0],
+      });
+    }
+    for (const b of bots) {
+      if (b.convId !== c.id) continue;
+      const had = found.get(b.meetingId);
+      if (had?.botId && !b.recorded) continue;
+      found.set(b.meetingId, {
+        zoomMeetingId: b.meetingId,
+        start: b.start,
+        end: b.end,
+        joinUrl: had?.joinUrl ?? `https://zoom.us/j/${b.meetingId}`,
+        botId: b.recorded ? b.botId : undefined,
+        brief: b.title ? { title: b.title.replace(/^[^:]*:\s*/, ''), agenda: '', notes: '' } : undefined,
+      });
+    }
+    for (const p of c.meetingHistory ?? []) found.set(p.zoomMeetingId, p);
+    if (c.zoomMeetingId) found.delete(c.zoomMeetingId);
+    return [...found.values()];
+  }
+
+  /** The transcript and notes of one meeting, made now if they are not saved yet. */
+  async meetingTranscript(convId: string, zoomMeetingId: string, asked = true): Promise<MeetingRecord> {
+    const cfg = this.getCfg();
+    const conv = await this.db.getConversation(convId);
+    if (!conv) throw new Error('Meeting not found.');
+    const current = conv.zoomMeetingId === zoomMeetingId;
+    const past = current ? undefined : this.historyOf(conv, await this.earlierBots()).find((p) => p.zoomMeetingId === zoomMeetingId);
+    if (!current && !past) throw new Error('Meeting not found.');
+    const saved = current ? conv.meetingRecord : past!.record;
+    if (saved?.status === 'done') {
+      if (saved.stored !== 'mongo') return saved;
+      const doc = mongoReady(cfg) ? await loadTranscript(cfg, zoomMeetingId) : null;
+      if (!doc) throw new Error('This transcript is saved in MongoDB, which is not available right now.');
+      return { ...saved, notes: doc.notes, transcript: doc.transcript };
+    }
+    const botId = current ? conv.recallBotId : past!.botId;
+    if (!botId || !recallReady(cfg)) return { status: 'none' };
+    const lines = await botTranscript(cfg, botId, true);
+    let record: MeetingRecord;
+    if (!lines) {
+      const at = new Date().toISOString();
+      record = { status: 'pending', checkedAt: at, requested: saved?.requested ?? (asked ? at : undefined) };
+    }
+    else if (!lines.length) record = { status: 'none' };
+    else {
+      const transcript = transcriptText(lines);
+      const notes = await this.meetingNotes(conv, transcript).catch(() => '');
+      const about = past ?? {
+        zoomMeetingId,
+        start: conv.meetingStartsAt ?? '',
+        end: conv.meetingEndsAt ?? '',
+        brief: conv.meetingBrief,
+      };
+      record = await this.keepTranscript(conv, about, notes, transcript);
+    }
+    await this.withLock(convId, async () => {
+      const fresh = await this.db.getConversation(convId);
+      if (!fresh) return;
+      if (fresh.zoomMeetingId === zoomMeetingId) {
+        if (fresh.meetingRecord?.status === 'done') return;
+        fresh.meetingRecord = record;
+      } else {
+        const entry = { ...(fresh.meetingHistory?.find((p) => p.zoomMeetingId === zoomMeetingId) ?? past!), record };
+        fresh.meetingHistory = [...(fresh.meetingHistory ?? []).filter((p) => p.zoomMeetingId !== zoomMeetingId), entry];
+      }
+      await this.db.putConversation(fresh);
+    });
+    return record;
+  }
+
+  /** Saves a transcript in MongoDB when it is connected, otherwise with the chat. */
+  private async keepTranscript(
+    conv: Conversation,
+    m: Pick<PastMeeting, 'zoomMeetingId' | 'start' | 'end' | 'brief'>,
+    notes: string,
+    transcript: string
+  ): Promise<MeetingRecord> {
+    const cfg = this.getCfg();
+    if (mongoReady(cfg)) {
+      try {
+        await saveTranscript(cfg, {
+          _id: m.zoomMeetingId,
+          convId: conv.id,
+          clientName: conv.clientName,
+          clientPhone: conv.clientPhone,
+          start: m.start,
+          end: m.end,
+          title: m.brief?.title,
+          agenda: m.brief?.agenda,
+          notes,
+          transcript,
+        });
+        return { status: 'done', notes, stored: 'mongo' };
+      } catch (e) {
+        await this.db.log({ level: 'warning', text: `Meeting transcript kept with the chat: ${(e as Error).message}`, convId: conv.id });
+      }
+    }
+    return { status: 'done', notes, transcript: transcript.slice(0, 60_000) };
+  }
+
+  /** Moves transcripts saved with chats into MongoDB. */
+  async moveTranscriptsToMongo(): Promise<number> {
+    if (!mongoReady(this.getCfg())) return 0;
+    let moved = 0;
+    for (const c of await this.db.listConversations()) {
+      const local = (r?: MeetingRecord) => r?.status === 'done' && r.stored !== 'mongo' && Boolean(r.transcript);
+      const items: { id: string; record: MeetingRecord }[] = [];
+      if (local(c.meetingRecord) && c.zoomMeetingId) {
+        const r = await this.keepTranscript(c, { zoomMeetingId: c.zoomMeetingId, start: c.meetingStartsAt ?? '', end: c.meetingEndsAt ?? '', brief: c.meetingBrief }, c.meetingRecord!.notes ?? '', c.meetingRecord!.transcript!);
+        items.push({ id: c.zoomMeetingId, record: r });
+      }
+      for (const p of c.meetingHistory ?? []) {
+        if (local(p.record)) items.push({ id: p.zoomMeetingId, record: await this.keepTranscript(c, p, p.record!.notes ?? '', p.record!.transcript!) });
+      }
+      const done = items.filter((i) => i.record.stored === 'mongo');
+      if (!done.length) continue;
+      await this.withLock(c.id, async () => {
+        const fresh = await this.db.getConversation(c.id);
+        if (!fresh) return;
+        for (const i of done) {
+          if (fresh.zoomMeetingId === i.id) fresh.meetingRecord = i.record;
+          else fresh.meetingHistory = (fresh.meetingHistory ?? []).map((p) => (p.zoomMeetingId === i.id ? { ...p, record: i.record } : p));
+        }
+        await this.db.putConversation(fresh);
+      });
+      moved += done.length;
+    }
+    return moved;
   }
 
   private lastRecordError = 0;
@@ -1400,15 +1642,35 @@ export class Autopilot {
 
   private botCache = new Map<string, { at: number; state: NonNullable<MeetingInfo['ai']> }>();
 
-  /** Booked Zoom calls from the last 7 days and ahead, with the AI receptionist's live status for current ones. */
+  /** Every booked Zoom call, with the AI receptionist's live status for current ones. */
   async meetings(): Promise<MeetingInfo[]> {
     const cfg = this.getCfg();
     const now = Date.now();
     const list: MeetingInfo[] = [];
+    const bots = await this.earlierBots();
+    const origin = recallReady(cfg) ? await publicOrigin(cfg) : '';
     for (const c of await this.db.listConversations()) {
-      if (c.test || !c.zoomMeetingId) continue;
+      if (c.test) continue;
+      for (const p of this.historyOf(c, bots)) {
+        list.push({
+          convId: c.id,
+          clientName: c.clientName || `+${c.clientPhone}`,
+          clientPhone: c.clientPhone,
+          staffName: c.staffName,
+          start: p.start,
+          end: p.end,
+          joinUrl: p.joinUrl,
+          zoomMeetingId: p.zoomMeetingId,
+          phase: 'ended',
+          past: true,
+          recorded: Boolean(p.botId),
+          record: p.record,
+          ...(p.brief ?? {}),
+        });
+      }
+      if (!c.zoomMeetingId) continue;
       const end = c.meetingEndsAt ? Date.parse(c.meetingEndsAt) : NaN;
-      if (!Number.isFinite(end) || end < now - 7 * 86400_000) continue;
+      if (!Number.isFinite(end)) continue;
       const start = c.meetingStartsAt ? Date.parse(c.meetingStartsAt) : end - 30 * 60_000;
       const joinUrl =
         c.zoomJoinUrl ??
@@ -1434,7 +1696,11 @@ export class Autopilot {
       }
       const aiLeft = ai && ['call_ended', 'recording_done', 'done', 'analysis_done', 'media_expired', 'fatal'].includes(ai.code);
       const phase: MeetingInfo['phase'] =
-        now < start - 5 * 60_000 ? 'upcoming' : now > end + 15 * 60_000 || (aiLeft && now > start + 5 * 60_000) ? 'ended' : 'live';
+        (aiLeft && ai?.code !== 'fatal') || now > end + 15 * 60_000 || (aiLeft && now > start + 5 * 60_000)
+          ? 'ended'
+          : now < start - 5 * 60_000
+          ? 'upcoming'
+          : 'live';
       list.push({
         convId: c.id,
         clientName: c.clientName || `+${c.clientPhone}`,
@@ -1448,6 +1714,8 @@ export class Autopilot {
         ai,
         summary: c.meetingSummary,
         record: c.meetingRecord,
+        recorded: Boolean(c.recallBotId),
+        teamUrl: c.recallBotId && origin && phase !== 'ended' ? `${origin}${teamLink(cfg, c.id, c.zoomMeetingId)}` : undefined,
         ...(c.meetingBrief ?? {}),
       });
     }

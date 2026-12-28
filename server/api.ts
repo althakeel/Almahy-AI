@@ -1,7 +1,9 @@
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import type { Env, ServerConfig } from './config';
 import { googleReady, readConfig, recallReady, zoomReady } from './config';
-import { RECALL_WEBHOOK_PATH, checkRecall, fromRecallWebhook, recallWebhookToken, receptionistInstructions, scheduleReceptionist } from './recall';
+import { checkMongo, mongoReady } from './mongo';
+import { teamGonePage, teamJoinPage, teamJoinedPage } from './teamPage';
+import { RECALL_WEBHOOK_PATH, TEAM_JOIN_PATH, teamToken, checkRecall, fromRecallWebhook, recallWebhookToken, receptionistInstructions, scheduleReceptionist } from './recall';
 import {
   describeConnections,
   openConnections,
@@ -38,7 +40,7 @@ import { RelevanceInbox } from './relevanceInbox';
 import { Storage, type StateName, type StateRemote } from './storage';
 import { createLive } from './realtime';
 import { Autopilot, withDefaults } from './autopilot';
-import { syncStaffNumbers, type AiProvider, type TrainingData } from '../src/training/store';
+import { TEAM_NAME, syncStaffNumbers, type AiProvider, type TrainingData } from '../src/training/store';
 import type { ApiMessage } from '../src/training/ai';
 import type { AutopilotStatus, Conversation, ConversationSummary } from '../src/autopilot/types';
 
@@ -100,7 +102,7 @@ function relevanceSyncFor(ap: Autopilot, dir: string): RelevanceSync {
 }
 
 function summary(c: Conversation): ConversationSummary {
-  const { messages, seenIds: _s, pendingSlots: _p, meetingRecord: _m, ...rest } = c;
+  const { messages, seenIds: _s, pendingSlots: _p, meetingRecord: _m, meetingHistory: _h, ...rest } = c;
   const last = [...messages].reverse().find((m) => m.from !== 'system') ?? messages[messages.length - 1];
   const lastText = last?.media
     ? `${last.media.kind === 'pdf' ? 'PDF' : last.media.kind === 'video' ? 'Video' : 'Photo'}${last.text && last.text !== last.media.name ? `: ${last.text}` : ''}`
@@ -305,6 +307,48 @@ export function createApiHandler(getEnv: () => Env): ApiHandler {
         await ap.db.flush().catch(() => undefined);
       }
       return sendText(res, 200, 'OK');
+    }
+
+    /* The team member's own link to a Zoom meeting. */
+
+    if (path === TEAM_JOIN_PATH) {
+      const html = (status: number, body: string) => {
+        res.statusCode = status;
+        res.setHeader('Content-Type', 'text/html; charset=utf-8');
+        res.setHeader('Cache-Control', 'no-store');
+        res.setHeader('Referrer-Policy', 'no-referrer');
+        res.end(body);
+      };
+      if (!apiLimit(ip)) return html(429, teamGonePage('Too many requests. Wait a moment.'));
+      const convId = url.searchParams.get('c') ?? '';
+      const meetingId = url.searchParams.get('m') ?? '';
+      if (!recallReady(cfg) || !safeEqual(url.searchParams.get('t') ?? '', teamToken(cfg, convId, meetingId))) {
+        return html(403, teamGonePage('This team link is not valid.'));
+      }
+      await ap.db.refresh().catch(() => undefined);
+      const conv = await ap.teamMeeting(convId, meetingId);
+      if (!conv) return html(410, teamGonePage('This meeting has ended or was replaced by a new one.'));
+      if (method === 'GET') {
+        const staff = conv.staffName && conv.staffName !== TEAM_NAME ? conv.staffName : '';
+        return html(200, teamJoinPage(conv.clientName || 'the client', staff));
+      }
+      if (method !== 'POST') return html(405, teamGonePage('Method not allowed.'));
+      const raw = (await readRawBody(req, 2_000).catch(() => Buffer.alloc(0))).toString('utf8');
+      let name = '';
+      try {
+        name = raw.startsWith('{') ? String((JSON.parse(raw) as { name?: unknown }).name ?? '') : new URLSearchParams(raw).get('name') ?? '';
+      } catch {
+        /* treated as empty */
+      }
+      name = name.replace(/\s+/g, ' ').trim().slice(0, 60);
+      if (!name) return html(400, teamJoinPage(conv.clientName || 'the client', ''));
+      try {
+        const joinUrl = await ap.teamJoin(convId, meetingId, name);
+        await ap.db.flush().catch(() => undefined);
+        return html(200, teamJoinedPage(joinUrl));
+      } catch (e) {
+        return html(410, teamGonePage((e as Error).message));
+      }
     }
 
     /* WhatsApp webhook (called by Meta, protected by the verify token and the app secret signature) */
@@ -605,6 +649,19 @@ export function createApiHandler(getEnv: () => Env): ApiHandler {
         }
       }
 
+      if (path === '/api/connections/mongo/test' && method === 'POST') {
+        if (!mongoReady(cfg)) return sendJson(res, 200, { ok: false, detail: 'Enter the MongoDB database password first.' });
+        try {
+          await checkMongo(cfg);
+          const moved = await ap.moveTranscriptsToMongo();
+          if (moved) await ap.db.flush();
+          const detail = await checkMongo(cfg);
+          return sendJson(res, 200, { ok: true, detail: moved ? `${detail} ${moved} moved from the chats.` : detail });
+        } catch (e) {
+          return sendJson(res, 200, { ok: false, detail: (e as Error).message });
+        }
+      }
+
       if (path === '/api/connections/recall/test' && method === 'POST') {
         if (!recallReady(cfg)) return sendJson(res, 200, { ok: false, detail: 'Enter the Recall.ai API key first.' });
         try {
@@ -865,6 +922,18 @@ export function createApiHandler(getEnv: () => Env): ApiHandler {
           await ap.db.flush().catch(() => undefined);
         }
         return sendJson(res, 200, { meetings: await ap.meetings() });
+      }
+
+      if (path === '/api/autopilot/meetings/transcript' && method === 'POST') {
+        const b = await readJson<{ convId?: unknown; zoomMeetingId?: unknown }>(req, 2_000);
+        if (typeof b.convId !== 'string' || typeof b.zoomMeetingId !== 'string') return sendJson(res, 400, { error: 'Pick a meeting.' });
+        try {
+          const record = await ap.meetingTranscript(b.convId, b.zoomMeetingId);
+          await ap.db.flush();
+          return sendJson(res, 200, { record });
+        } catch (e) {
+          return sendJson(res, 400, { error: (e as Error).message });
+        }
       }
 
       if (path === '/api/autopilot/meetings/receptionist' && method === 'POST') {
