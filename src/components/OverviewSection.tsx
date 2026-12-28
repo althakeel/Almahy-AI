@@ -23,6 +23,7 @@ import { ApprovalItem, AuditEntry, IntegrationConfig, NavOpts, NavPage } from '.
 import { TrainingStore, computeReadiness } from '../training/store';
 import type { ActivityEntry, AutopilotStatus, ConversationSummary } from '../autopilot/types';
 import { autopilotApi } from '../autopilot/client';
+import { useLive, useLiveRefresh } from '../autopilot/live';
 import { Avatar, timeAgo } from './InboxSection';
 
 interface Props {
@@ -90,6 +91,11 @@ export const OverviewSection: React.FC<Props> = ({ approvals, integrations, trai
   const [chats, setChats] = useState<ConversationSummary[] | null>(null);
   const [activity, setActivity] = useState<ActivityEntry[] | null>(null);
 
+  const liveOn = useLive((e) => {
+    if (e.type === 'conversations') setChats(e.conversations);
+  });
+  useLiveRefresh(['activity'], () => void autopilotApi.activity().then(setActivity).catch(() => undefined));
+
   useEffect(() => {
     let alive = true;
     const load = () => {
@@ -97,12 +103,12 @@ export const OverviewSection: React.FC<Props> = ({ approvals, integrations, trai
       autopilotApi.activity().then((a) => alive && setActivity(a)).catch(() => undefined);
     };
     load();
-    const t = setInterval(load, POLL_MS);
+    const t = liveOn ? undefined : setInterval(load, POLL_MS);
     return () => {
       alive = false;
       clearInterval(t);
     };
-  }, []);
+  }, [liveOn]);
 
   const toggleGuide = () =>
     setGuideHidden((prev) => {

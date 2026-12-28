@@ -6,8 +6,8 @@
   "scripts": {
     "dev": "vite",
     "build": "tsc -b && vite build && npm run build:server && npm run build:vercel",
-    "build:server": "esbuild server/index.ts --bundle --platform=node --format=esm --target=node20 --outfile=dist-server/server.mjs --log-level=warning",
-    "build:vercel": "esbuild server/vercel-handler.ts --bundle --platform=node --format=esm --target=node20 --outfile=api/index.js --log-level=warning",
+    "build:server": "esbuild server/index.ts --bundle --platform=node --format=esm --target=node20 --external:bufferutil --external:utf-8-validate --banner:js=\"import{createRequire}from'node:module';const require=createRequire(import.meta.url);\" --outfile=dist-server/server.mjs --log-level=warning",
+    "build:vercel": "esbuild server/vercel-handler.ts --bundle --platform=node --format=esm --target=node20 --external:bufferutil --external:utf-8-validate --banner:js=\"import{createRequire}from'node:module';const require=createRequire(import.meta.url);\" --outfile=api/index.js --log-level=warning",
     "start": "node dist-server/server.mjs",
     "preview": "vite preview"
   },
@@ -17,13 +17,15 @@
     "pdfjs-dist": "^6.5.438",
     "react": "^18.3.1",
     "react-dom": "^18.3.1",
-    "read-excel-file": "^9.3.23"
+    "read-excel-file": "^9.3.23",
+    "ws": "^8.23.4"
   },
   "devDependencies": {
     "@tailwindcss/vite": "^4.0.0",
     "@types/node": "^26.6.11",
     "@types/react": "^18.3.12",
     "@types/react-dom": "^18.3.1",
+    "@types/ws": "^8.18.2",
     "@vitejs/plugin-react": "^4.7.0",
     "esbuild": "^0.25.12",
     "tailwindcss": "^4.0.0",

@@ -1,6 +1,7 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import { Check, Copy, ExternalLink, Loader2, Send, Sparkles, Video } from 'lucide-react';
 import { autopilotApi } from '../autopilot/client';
+import { useLiveRefresh } from '../autopilot/live';
 import type { AutopilotStatus, ConversationSummary, MeetingDraft, MeetingInfo } from '../autopilot/types';
 import type { TrainingStore } from '../training/store';
 import type { NavOpts, NavPage } from '../types';
@@ -94,6 +95,7 @@ export function MeetingsSection({
       .catch(() => undefined);
   }, []);
   useEffect(load, [load]);
+  useLiveRefresh(['conversations'], load, 3000);
 
   const set = (patch: Partial<MeetingDraft>) => setDraft((d) => (d ? { ...d, ...patch } : d));
 

@@ -36,13 +36,16 @@ import { checkZoom, createMeeting } from './zoom';
 import { RelevanceSync, agentUrl, listAgents, pushAgent, relevanceReady } from './relevance';
 import { RelevanceInbox } from './relevanceInbox';
 import { Storage, type StateName, type StateRemote } from './storage';
+import { createLive } from './realtime';
 import { Autopilot, withDefaults } from './autopilot';
 import { syncStaffNumbers, type AiProvider, type TrainingData } from '../src/training/store';
 import type { ApiMessage } from '../src/training/ai';
 import type { AutopilotStatus, Conversation, ConversationSummary } from '../src/autopilot/types';
 
 type Next = (err?: unknown) => void;
-export type ApiHandler = (req: IncomingMessage, res: ServerResponse, next: Next) => void;
+export type ApiHandler = ((req: IncomingMessage, res: ServerResponse, next: Next) => void) & {
+  live: ReturnType<typeof createLive>;
+};
 
 const instances = new Map<string, Autopilot>();
 
@@ -260,9 +263,14 @@ export function createApiHandler(getEnv: () => Env): ApiHandler {
       // Green API waits up to three minutes, so the reply is finished before this request ends.
       const job = webhookQueue.then(async () => {
         await ap.db.refresh();
-        await ap.expireApprovals().catch(() => undefined);
-        await ap.handleIncoming(msg);
-        await ap.db.flush();
+        try {
+          await ap.db.deferred(async () => {
+            await ap.expireApprovals().catch(() => undefined);
+            await ap.handleIncoming(msg);
+          });
+        } finally {
+          await ap.db.flush();
+        }
       });
       webhookQueue = job.catch(() => undefined);
       try {
@@ -956,9 +964,15 @@ export function createApiHandler(getEnv: () => Env): ApiHandler {
     }
   };
 
-  return (req, res, next) => {
+  const handler = (req: IncomingMessage, res: ServerResponse, next: Next) => {
     handle(req, res, next).catch((e) => {
       if (!res.headersSent) sendJson(res, 500, { error: (e as Error).message || 'Server error.' });
     });
   };
+  const live = createLive({
+    db: () => autopilotFor(getConfig).db,
+    checkPass: (pass) => safeEqual(pass, getConfig().password),
+    summary: (c) => (c.lineId === MEETING_LINE ? null : summary(c)),
+  });
+  return Object.assign(handler, { live });
 }

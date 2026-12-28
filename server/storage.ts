@@ -30,6 +30,17 @@ export interface StateRemote {
   write(name: StateName, updatedAt: string, data: unknown): Promise<void>;
 }
 
+type ChangeListener = (name: StateName, id?: string) => void;
+const hub = globalThis as { __almahyChanges?: Set<ChangeListener> };
+const listeners = (hub.__almahyChanges ??= new Set());
+
+/** Called whenever chats, the activity log or training change. */
+export function onChange(fn: ChangeListener): () => void {
+  listeners.add(fn);
+  return () => listeners.delete(fn);
+}
+const changed = (name: StateName, id?: string) => listeners.forEach((fn) => fn(name, id));
+
 export class Storage {
   private cache: Partial<Files> = {};
   private writing = new Map<keyof Files, Promise<void>>();
@@ -39,6 +50,11 @@ export class Storage {
   private pulling: Promise<void> | null = null;
   private failed = new Set<StateName>();
   private deleted = new Set<string>();
+  private dirty = new Set<StateName>();
+  private uploading = new Map<StateName, Promise<void>>();
+  private uploadError: Error | null = null;
+  private deferring = 0;
+  private saves: Partial<Record<StateName, number>> = {};
 
   /** `cloud`: the shared copy is the only lasting one, so it is never replaced by an empty local file. */
   constructor(private dir: string, private remote?: StateRemote, private cloud = false) {}
@@ -85,18 +101,22 @@ export class Storage {
       const names: StateName[] = ['training', 'conversations', 'activity'];
       await Promise.all(names.map(async (name) => {
         try {
+          const before = this.saves[name];
           const remote = await this.remote!.read(name);
           this.failed.delete(name);
           if (!remote?.updatedAt) return;
           const localAt = this.meta[name] || '';
           const exists = this.cache[name] !== undefined || (await this.fileExists(name));
           if (exists && (!localAt || remote.updatedAt <= localAt)) return;
+          // Our own newer copy is still on its way up.
+          if (this.uploading.has(name) || this.saves[name] !== before) return;
           if (name === 'training') this.cache.training = remote.data as TrainingFile;
           else if (name === 'conversations') this.cache.conversations = remote.data as Record<string, Conversation>;
           else this.cache.activity = remote.data as ActivityEntry[];
           await mkdir(this.dir, { recursive: true });
           await writeFile(this.file(name), JSON.stringify(remote.data), 'utf8');
           this.meta[name] = remote.updatedAt;
+          changed(name);
         } catch {
           // The office copy stays in use when the shared file cannot be read.
           this.failed.add(name);
@@ -108,6 +128,11 @@ export class Storage {
       this.pulling = null;
     });
     return this.pulling;
+  }
+
+  /** Picks up changes saved by another server. */
+  sync(): Promise<void> {
+    return this.pullRemote();
   }
 
   /** Reads the latest shared copy now. Throws when it cannot be read. */
@@ -122,12 +147,52 @@ export class Storage {
   /** Waits for queued saves, so a short-lived server does not stop halfway through one. */
   async flush(): Promise<void> {
     await Promise.all([...this.writing.values()]);
+    while (this.uploading.size) await Promise.all([...this.uploading.values()]);
+    if (this.uploadError) {
+      const e = this.uploadError;
+      this.uploadError = null;
+      throw e;
+    }
+  }
+
+  /** Runs `fn` without waiting for each upload; call flush() afterwards. */
+  async deferred<T>(fn: () => Promise<T>): Promise<T> {
+    this.deferring++;
+    try {
+      return await fn();
+    } finally {
+      this.deferring--;
+    }
+  }
+
+  /** Uploads the newest copy in the background. Saves made during an upload are sent together next. */
+  private uploadLater(name: StateName) {
+    this.dirty.add(name);
+    if (this.uploading.has(name)) return;
+    const run = (async () => {
+      while (this.dirty.delete(name)) {
+        try {
+          if (this.cloud) await this.mergeRemote(name);
+          const updatedAt = new Date().toISOString();
+          this.meta[name] = updatedAt;
+          await this.saveMeta().catch(() => undefined);
+          await this.remote!.write(name, updatedAt, this.cache[name]);
+        } catch (e) {
+          if (this.cloud) this.uploadError = e as Error;
+        }
+      }
+    })().finally(() => {
+      this.uploading.delete(name);
+      if (this.dirty.has(name)) this.uploadLater(name);
+    });
+    this.uploading.set(name, run);
   }
 
   /** Uploads the current office files once, so the live dashboard can show the same chats. */
   async publishAll(): Promise<void> {
     if (!this.remote) return;
     await this.loadMeta();
+    await this.pullRemote();
     const names: StateName[] = ['training', 'conversations', 'activity'];
     for (const name of names) {
       const data = await this.load(name);
@@ -141,7 +206,9 @@ export class Storage {
   }
 
   private async load<K extends keyof Files>(name: K): Promise<Files[K]> {
-    await this.pullRemote();
+    // Once loaded, the office server and a webhook in progress do not wait for the shared copy.
+    if (this.cache[name] !== undefined && (!this.cloud || this.deferring)) void this.pullRemote().catch(() => undefined);
+    else await this.pullRemote();
     if (this.cache[name] !== undefined) return this.cache[name] as Files[K];
     if (this.cloud && this.failed.has(name)) {
       this.pulledAt = 0;
@@ -158,6 +225,7 @@ export class Storage {
 
   /** Writes are queued per file and done via a temp file + rename, so a crash never leaves half a file. */
   private save<K extends keyof Files>(name: K): Promise<void> {
+    this.saves[name] = (this.saves[name] ?? 0) + 1;
     const prev = this.writing.get(name) ?? Promise.resolve();
     const next = prev.then(async () => {
       await mkdir(this.dir, { recursive: true });
@@ -168,6 +236,11 @@ export class Storage {
     });
     const saved = next.then(async () => {
       if (!this.remote) return;
+      if (!this.cloud || this.deferring) {
+        this.uploadLater(name);
+        return;
+      }
+      await this.uploading.get(name);
       if (this.cloud) await this.mergeRemote(name);
       const updatedAt = new Date().toISOString();
       this.meta[name] = updatedAt;
@@ -216,11 +289,17 @@ export class Storage {
       data,
     };
     this.cache.training = next;
+    changed('training');
     await this.save('training');
     return next;
   }
 
   /* Conversations */
+
+  /** Chats already in memory, without waiting for the shared copy. */
+  cachedConversations(): Record<string, Conversation> | undefined {
+    return this.cache.conversations;
+  }
 
   async listConversations(): Promise<Conversation[]> {
     const all = await this.load('conversations');
@@ -238,6 +317,7 @@ export class Storage {
     if (conv.seenIds.length > 50) conv.seenIds = conv.seenIds.slice(-50);
     this.deleted.delete(conv.id);
     all[conv.id] = conv;
+    changed('conversations', conv.id);
     await this.save('conversations');
   }
 
@@ -245,6 +325,7 @@ export class Storage {
     const all = await this.load('conversations');
     this.deleted.add(id);
     delete all[id];
+    changed('conversations', id);
     await this.save('conversations');
   }
 
@@ -258,6 +339,7 @@ export class Storage {
       at: new Date().toISOString(),
     });
     if (list.length > MAX_ACTIVITY) list.length = MAX_ACTIVITY;
+    changed('activity');
     await this.save('activity');
   }
 

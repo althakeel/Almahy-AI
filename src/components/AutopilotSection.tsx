@@ -18,6 +18,7 @@ import type { AssistantSettings, TrainingStore } from '../training/store';
 import type { ServerSync } from '../autopilot/useServerSync';
 import type { ActivityEntry, CheckResult, Conversation } from '../autopilot/types';
 import { autopilotApi } from '../autopilot/client';
+import { useLive, useLiveChat, useLiveRefresh } from '../autopilot/live';
 import { Thread, StatusBadge, timeAgo } from './InboxSection';
 
 const DAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
@@ -116,12 +117,24 @@ export function AutopilotSection({ store, sync }: { store: TrainingStore; sync: 
   const [simError, setSimError] = useState('');
   const [copied, setCopied] = useState(false);
 
+  const [simId, setSimId] = useState('');
+  useLiveChat(simConv?.id || simId);
+  useLive((e) => {
+    if (e.type === 'conversation' && e.conversation && e.id === (simConv?.id || simId)) setSimConv(e.conversation);
+    if (e.type === 'conversations' && simBusy && !simConv && !simId) {
+      const test = e.conversations.find((c) => c.test && c.clientPhone === '971500000000');
+      if (test) setSimId(test.id);
+    }
+  });
+  const liveOn = useLiveRefresh(['activity'], () => void autopilotApi.activity().then(setActivity).catch(() => undefined));
+
   useEffect(() => {
     const load = () => autopilotApi.activity().then(setActivity).catch(() => undefined);
     load();
+    if (liveOn) return;
     const t = setInterval(load, 10_000);
     return () => clearInterval(t);
-  }, []);
+  }, [liveOn]);
 
   const runCheck = async () => {
     setChecking(true);
@@ -152,6 +165,7 @@ export function AutopilotSection({ store, sync }: { store: TrainingStore; sync: 
 
   const resetSim = async () => {
     if (simConv) await autopilotApi.remove(simConv.id).catch(() => undefined);
+    setSimId('');
     setSimConv(null);
   };
 

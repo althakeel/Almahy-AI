@@ -3,10 +3,11 @@ import {
   conceptLabel,
   conceptTokens,
   detectStyle,
-  editDistance,
   getLexicon,
+  looksMisspelled,
   normalizeText,
   rawTokens,
+  setKnownWords,
 } from './language';
 import type { Lexicon, StyleInfo } from './language';
 
@@ -585,7 +586,22 @@ export const normalize = normalizeText;
 export const tokenize = rawTokens;
 
 /** The firm's word list (built-in meanings plus its own glossary). */
+let knownFor: { qas: QA[]; docs: TrainingDoc[]; words: Set<string> } | null = null;
+
 export function lexiconFor(data: TrainingData): Lexicon {
+  if (!knownFor || knownFor.qas !== data.qas || knownFor.docs !== data.docs) {
+    const words = new Set<string>();
+    const add = (text?: string) => text && rawTokens(text).forEach((w) => w.length >= 5 && words.add(w));
+    // Learned replies and aliases can hold client spellings, so only the firm's own wording counts.
+    for (const qa of data.qas) {
+      if (qa.learned) continue;
+      add(qa.question);
+      add(qa.answer);
+    }
+    for (const doc of data.docs) add(doc.text);
+    knownFor = { qas: data.qas, docs: data.docs, words };
+  }
+  setKnownWords(knownFor.words);
   return getLexicon(data.glossary ?? []);
 }
 
@@ -615,6 +631,32 @@ function overlapScore(q: Set<string>, k: Set<string>): number {
     if (tokensMatchFuzzy(t, k)) overlap++;
   });
   return overlap / Math.sqrt(q.size * k.size);
+}
+
+/** Words too general to pick a taught answer on their own. */
+const VAGUE = new Set([
+  'where', 'today', 'tomorrow', 'yesterday', 'time', 'day', 'date', 'week', 'office', 'team', 'client',
+  'person', 'people', 'speak', 'talk', 'chat', 'work', 'start', 'open', 'set', 'same', 'result', 'first',
+  'name', 'number', 'dubai', 'uae', 'almahy', 'online', 'whatsapp', 'message',
+  'reply', 'call', 'problem', 'issue', 'situation', 'test', 'testing', 'hello', 'morning', 'evening',
+  '#legal', '#case', '#lawyer', '#status', '#money', '#meeting', '#court', 'مكتب', 'فريق', 'اليوم', 'وقت',
+  'دبي', 'شركه', 'long', 'quickly', 'personal', 'company', 'business', 'family', 'year',
+  'يوم', 'مشكله', 'safe',
+]);
+
+const plainText = (s: string) => normalizeText(s).replace(/[^\p{L}\p{N}]+/gu, ' ').trim();
+
+/** How well a client message fits one way of asking a taught question. */
+function matchScore(q: Set<string>, k: Set<string>): number {
+  const score = overlapScore(q, k);
+  if (!score) return 0;
+  // A single word only counts when the taught phrasing is that same word.
+  if (q.size === 1) {
+    const only = [...q][0];
+    if (VAGUE.has(only) || k.size > 1) return 0;
+  }
+  if ([...q].every((t) => VAGUE.has(t))) return 0;
+  return score;
 }
 
 /** Every question a client might use for this entry: the question and its other phrasings. */
@@ -678,7 +720,7 @@ export function pickVariant(options: string[], seed: string): string {
 
 /** Polite openings in English, Arabic, Arabic in English letters, Manglish and Hindi / Urdu. */
 const GREETING_PATTERNS = [
-  /^(hi+|hii+|hello+|helo+|hey+|hai|good\s*(morning|afternoon|evening)|greetings|namaskaram|namaste|salam(\s*alaikum)?|(assalamu?|asalam(u)?|assalam)\s*(alaikum|alaykum|aleykum)|marhaba+|mrhba|ahlan(\s*wa\s*sahlan)?)(\s+(sir|madam|mam|team|bro|bhai|habibi|chetta|chechi|brother))?[!.?,\s]*$/i,
+  /^(hi+|hii+|hello+|helo+|hey+|hai|good\s*(morning|afternoon|evening)|greetings|namaskaram|namaste|salam(\s*alaikum)?|(assalamu?|asalam(u)?|assalam)\s*(alaikum|alaykum|aleykum)|marhaba+|mrhba|ahlan(\s*wa\s*sahlan)?)(\s+(there|sir|madam|mam|team|bro|bhai|habibi|chetta|chechi|brother|everyone|all))?[!.?,\s]*$/i,
   /^(مرحبا+|اهلا+|أهلا+|هلا+|هاي|هلو|السلام\s*عليكم|سلام\s*عليكم|صباح\s*الخير|مساء\s*الخير)[!.؟،,\s]*$/i,
 ];
 
@@ -699,6 +741,14 @@ function smallTalkReply(message: string, lang: Lang, firmName: string): string |
       ? `أنا المساعد لدى ${firmName}. كيف يمكنني مساعدتك اليوم؟`
       : `I'm the assistant for ${firmName}. How can I help you today?`;
   }
+  if (
+    /^((hi|hello|hey)[\s,!.]*)?((i|we)\s+)?((need|want|would\s+like|require)\s+)?((some|your|an?)\s+)?((can|could|will)\s+(you|u)\s+)?(please\s+|pls\s+)?(help|assist|assistance|support)(\s+(me|us))?(\s+(please|pls|plz|sir|madam|mam))?[!.?,\s]*$/i.test(text) ||
+    /^(ممكن\s+|هل\s+)?((احتاج|أحتاج|محتاج|محتاجة|اريد|أريد|ابغى|ابغي|ابي|أبي|ابا|عندي)\s+)?(مساعدة|مساعده|ساعدني|ساعدوني|تساعدني|تساعدوني|مساعدتك|مساعدتكم)(\s+(من\s+فضلك|لو\s+سمحت))?[!.؟،,\s]*$/.test(text)
+  ) {
+    return lang === 'AR'
+      ? 'بالتأكيد، يسعدني مساعدتك. ما الموضوع الذي تحتاج المساعدة فيه؟'
+      : 'Of course, I am happy to help. What do you need help with?';
+  }
   if (/^(are\s+you\s+there|you\s+there)[!.?,\s]*$/i.test(text)) {
     return lang === 'AR' ? 'نعم، أنا هنا. كيف يمكنني مساعدتك؟' : "Yes, I'm here. How can I help you?";
   }
@@ -706,7 +756,7 @@ function smallTalkReply(message: string, lang: Lang, firmName: string): string |
 }
 
 const THANKS_PATTERNS = [
-  /^(thanks+|thnks+|thx|tnx|thankyou|thank\s*(you|u)(\s*so\s*much|\s*very\s*much)?|ty|ok(ay)?|okk+|great\s*thanks|appreciated|shukran|shukriya|nanni|jazakallah|jazak\s*allah)(\s+(sir|madam|mam|bro|bhai|habibi|chetta|chechi))?[!.?,\s]*$/i,
+  /^((ok|okay|okk|alright|great)[\s,!.]+)?(thanks+|thnks+|thx|tnx|thankyou|thank\s*(you|u)(\s*so\s*much|\s*very\s*much)?|ty|ok(ay)?|okk+|great\s*thanks|appreciated|shukran|shukriya|nanni|jazakallah|jazak\s*allah)(\s+(sir|madam|mam|bro|bhai|habibi|chetta|chechi))?[!.?,\s]*$/i,
   /^(شكرا+|شكراً+(\s*جزيلا|\s*لك|\s*لكم)?|جزاكم\s*الله\s*خيرا|مشكور|ثانكس|ثانك\s*يو|يعطيك\s*العافية|تسلم|ممتاز|تمام)[!.؟،,\s]*$/i,
 ];
 
@@ -716,11 +766,11 @@ const THANKS_PATTERNS = [
  */
 export function tokensMatchFuzzy(clientToken: string, targetSet: Set<string>): boolean {
   if (targetSet.has(clientToken)) return true;
-  if (clientToken.startsWith('#') || clientToken.length < 4) return false;
-  const maxDist = clientToken.length >= 7 ? 2 : 1;
+  if (clientToken.startsWith('#') || clientToken.length < 5) return false;
+  const maxDist = clientToken.length >= 8 ? 2 : 1;
   for (const k of targetSet) {
-    if (k.length < 4 || k.startsWith('#')) continue;
-    if (editDistance(clientToken, k) <= maxDist) return true;
+    if (k.startsWith('#')) continue;
+    if (looksMisspelled(clientToken, k, maxDist)) return true;
   }
   return false;
 }
@@ -831,6 +881,8 @@ function candidatesFor(data: TrainingData): Candidate[] {
     kind: 'qa' as const,
   }));
   for (const ex of data.examples ?? []) {
+    // Examples that depend on an earlier message, such as confirming a booked time, are never sent as they are.
+    if (/https?:\/\/|\bbooked\b|تم حجز|محجوز/i.test(ex.reply)) continue;
     out.push({
       id: ex.id,
       lang: detectStyle(ex.client).replyLang,
@@ -935,12 +987,23 @@ export function askAssistant(message: string, data: TrainingData, isFirst: boole
 
   // 2. Best taught answer (question, other phrasings, example conversations)
   let best: { cand: Candidate; score: number } | null = null;
-  if (q.size > 0) {
+  const plainMsg = plainText(message);
+  // "I sent the documents" is about this chat, so the AI reads it in context.
+  const sendingDocs =
+    q.has('#document') && q.size === 1 && /\b(sent|send|sending|attach|attached|uploaded|forwarded)\b|ارسلت|أرسلت|ارسل|أرسل|ارسلوا/i.test(message);
+  if (plainMsg && !sendingDocs) {
     for (const cand of candidatesFor(data)) {
       let score = 0;
       for (const v of cand.variants) {
-        score = Math.max(score, overlapScore(q, taughtConcepts(v, lex)));
+        // The very same wording beats another entry that only shares its meaning.
+        if (plainText(v) === plainMsg) score = 1.1;
+        else score = Math.max(score, matchScore(q, taughtConcepts(v, lex)));
       }
+      if (cand.kind === 'example') {
+        if (score < 0.75) continue;
+        score -= 0.05;
+      }
+      if (!score) continue;
       // When two entries match equally well (for example the English and Arabic version), prefer the client's language.
       const adjusted = score + (cand.lang === lang ? 0.02 : 0);
       const bestAdjusted = best ? best.score + (best.cand.lang === lang ? 0.02 : 0) : -1;
@@ -962,8 +1025,9 @@ export function askAssistant(message: string, data: TrainingData, isFirst: boole
   if (best && best.score >= 0.75) return qaReply(best);
 
   // 3. Meeting request (any language). A clearly matching taught answer already won above.
+  const clientWillCall = /\b(i|we)('ll|\s+will|\s+shall|\s+am going to)\s+(call|ring|phone)\b/i.test(message);
   const wantsMeeting =
-    q.has('#meeting') ||
+    (q.has('#meeting') && !clientWillCall) ||
     (q.has('#book') && q.has('#consultation')) ||
     /\b(speak|talk|chat)\s+(to|with)\s+(someone|somebody|anyone|(a|an|the|your|one of your)\s+(team|lawyer|advocate|consultant|member|person|staff))/i.test(message) ||
     /(أتحدث|اتحدث|أتكلم|اتكلم|أكلم|اكلم)\s+(مع|إلى|الى)?\s*(أحد|احد|شخص|فريق|الفريق|محامي|المحامي)/.test(message);
@@ -985,15 +1049,17 @@ export function askAssistant(message: string, data: TrainingData, isFirst: boole
 
   // 4. Uploaded documents (spelling mistakes and other languages handled by concepts)
   let bestChunk: { doc: TrainingDoc; text: string; score: number } | null = null;
-  if (q.size > 0) {
+  if (q.size >= 2 && !(q.has('#case') && q.has('#status'))) {
     for (const doc of data.docs) {
+      // Articles are background reading for the AI, not replies to send as they are.
+      if (doc.source === 'Articles') continue;
       for (const chunk of chunkDoc(doc.text)) {
         const k = taughtConcepts(chunk, lex);
         let overlap = 0;
         q.forEach((t) => {
           if (tokensMatchFuzzy(t, k)) overlap++;
         });
-        if (overlap < Math.min(2, q.size)) continue;
+        if (overlap < 2) continue;
         const score = overlap / q.size;
         if (!bestChunk || score > bestChunk.score) bestChunk = { doc, text: chunk, score };
       }
@@ -1069,7 +1135,7 @@ export function exampleLines(d: TrainingData): string[] {
   if (!d.examples?.length) return [];
   return [
     `EXAMPLES OF HOW THE FIRM TALKS (copy this voice, length and warmth; do not copy the facts into other answers)`,
-    ...d.examples.slice(0, 12).map((x) => `Client: ${x.client}\nReply: ${x.reply}`),
+    ...d.examples.slice(0, 20).map((x) => `Client: ${x.client}\nReply: ${x.reply}`),
     ``,
   ];
 }

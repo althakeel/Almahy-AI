@@ -154,6 +154,13 @@ export type ConversationSummary = Omit<Conversation, 'messages' | 'seenIds' | 'p
   staffAlert?: 'sent' | 'missed';
 };
 
+/** Messages pushed to the dashboard over the live WebSocket. */
+export type LiveEvent =
+  | { type: 'ready' }
+  | { type: 'conversations'; conversations: ConversationSummary[] }
+  | { type: 'conversation'; id: string; conversation: Conversation | null }
+  | { type: 'changed'; name: 'activity' | 'training' };
+
 export interface ActivityEntry {
   id: string;
   at: string;

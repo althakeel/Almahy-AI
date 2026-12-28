@@ -606,7 +606,7 @@ export class Autopilot {
     const wantsMeeting =
       local.kind === 'scheduling' ||
       (local.kind === 'qa' &&
-        (concepts.has('#meeting') ||
+        ((concepts.has('#meeting') && !/\b(i|we)('ll|\s+will|\s+shall|\s+am going to)\s+(call|ring|phone)\b/i.test(text)) ||
           (concepts.has('#book') && concepts.has('#consultation') && !/^\s*(how|where|what|كيف|أين|اين)(\s|$)/i.test(text)))) ||
       acceptsMeetingOffer(conv, text);
     if (wantsMeeting) {
@@ -654,8 +654,18 @@ export class Autopilot {
       return;
     }
 
-    // A taught answer is already ready. Send it now instead of waiting for the model to rewrite it.
-    if (local.kind === 'qa' || local.kind === 'document') {
+    // A clearly matching taught answer is sent as it is. Looser matches and document passages go to the AI,
+    // which reads the whole conversation and still has every taught answer to draw on.
+    const taught = local.kind === 'qa' || local.kind === 'document';
+    // A one-word follow-up such as "and the cost?" depends on what was said before.
+    const followUp =
+      (concepts.size <= 1 || (concepts.has('#cost') && concepts.size <= 2)) &&
+      history.some((h) => h.role === 'user' && clientConcepts(h.content, data).size > 0);
+    // Long answers read better when the AI picks out the part the client asked about.
+    const long = (local.matchedAnswer?.length ?? 0) > 220;
+    const clearMatch =
+      local.kind === 'qa' && local.confidence >= 0.8 && !followUp && !long && !local.sourceLabel?.startsWith('Example:');
+    if (taught && (!aiReady || clearMatch || s.autoReplyMode === 'taught')) {
       await this.reply(conv, local.reply, local.kind, data);
       return;
     }
@@ -665,6 +675,11 @@ export class Autopilot {
         const d = await askAi();
         if (d.kind === 'ai' && !(local.kind === 'unknown' && s.autoReplyMode === 'taught')) {
           await this.reply(conv, d.reply, 'ai', data);
+          if (asksCase && concepts.has('#case')) {
+            conv.status = 'needs_staff';
+            await this.tellStaff(conv, data, `Client asked for a case update: "${text.slice(0, 200)}"`);
+            await this.db.putConversation(conv);
+          }
           return;
         }
         if (d.kind === 'escalated') {
@@ -677,6 +692,11 @@ export class Autopilot {
       } catch (e) {
         await this.db.log({ level: 'warning', text: `AI unavailable, used taught answers only: ${(e as Error).message}`, convId: conv.id });
       }
+    }
+
+    if (taught) {
+      await this.reply(conv, local.reply, local.kind, data);
+      return;
     }
 
     this.assignLawyer(conv, data);

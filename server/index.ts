@@ -91,12 +91,19 @@ const server = createServer((req, res) => {
   });
 });
 
+server.on('upgrade', (req, socket, head) => {
+  if (!api.live.upgrade(req, socket, head)) socket.destroy();
+});
+
 server.listen(port, () => {
   console.log(`Almahy AI dashboard and WhatsApp autopilot running on port ${port}`);
   console.log(`Data folder: ${cfg.dataDir}`);
   if (cfg.publicUrl) console.log(`WhatsApp webhook URL: ${cfg.publicUrl}/webhook/whatsapp`);
 });
 
-const stop = () => server.close(() => process.exit(0));
+const stop = () => {
+  api.live.close();
+  server.close(() => process.exit(0));
+};
 process.on('SIGTERM', stop);
 process.on('SIGINT', stop);

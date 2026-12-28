@@ -18,11 +18,12 @@ import {
   Video,
 } from 'lucide-react';
 import { autopilotApi } from '../autopilot/client';
+import { useLive, useLiveChat } from '../autopilot/live';
 import type { Conversation, ConversationSummary, ConvMedia, ConvMessage, ConvStatus } from '../autopilot/types';
 import type { TrainingStore } from '../training/store';
 
-const POLL_LIST_MS = 400;
-const POLL_THREAD_MS = 400;
+/** Only used while the live connection is down. */
+const FALLBACK_POLL_MS = 3000;
 
 export const STATUS_META: Record<ConvStatus, { label: string; cls: string }> = {
   ai: { label: 'AI handling', cls: 'bg-indigo-50 text-indigo-700 ring-indigo-200' },
@@ -411,30 +412,62 @@ export function InboxSection({
       .catch((e: Error) => setLoadError(e.message))
       .finally(() => setLoaded(true));
 
+  const live = useLive((e) => {
+    if (e.type === 'conversations') {
+      setList(e.conversations);
+      setLoadError('');
+      setLoaded(true);
+    } else if (e.type === 'conversation' && e.id === selected) {
+      if (!e.conversation) {
+        setSelected(null);
+        setConv(null);
+        return;
+      }
+      setConv(e.conversation);
+      if (e.conversation.unread) autopilotApi.markSeen(e.id).catch(() => undefined);
+    }
+  });
+  useLiveChat(selected);
+
   useEffect(() => {
     refreshList();
-    const t = setInterval(refreshList, POLL_LIST_MS);
-    return () => clearInterval(t);
   }, []);
+
+  useEffect(() => {
+    if (live) return;
+    const t = setInterval(refreshList, FALLBACK_POLL_MS);
+    return () => clearInterval(t);
+  }, [live]);
 
   useEffect(() => {
     setFile(null);
     setDraft('');
     if (!selected) return;
     let alive = true;
-    const load = () =>
+    autopilotApi
+      .conversation(selected)
+      .then((c) => alive && setConv((cur) => (cur?.id === c.id && cur.lastAt > c.lastAt ? cur : c)))
+      .catch(() => undefined);
+    autopilotApi.markSeen(selected).catch(() => undefined);
+    return () => {
+      alive = false;
+    };
+  }, [selected]);
+
+  useEffect(() => {
+    if (live || !selected) return;
+    let alive = true;
+    const t = setInterval(() => {
       autopilotApi
         .conversation(selected)
         .then((c) => alive && setConv(c))
         .catch(() => undefined);
-    load();
-    autopilotApi.markSeen(selected).catch(() => undefined);
-    const t = setInterval(load, POLL_THREAD_MS);
+    }, FALLBACK_POLL_MS);
     return () => {
       alive = false;
       clearInterval(t);
     };
-  }, [selected]);
+  }, [live, selected]);
 
   const lawyers = useMemo(() => {
     const names = new Set<string>();
@@ -534,7 +567,11 @@ export function InboxSection({
         <div className="flex min-h-0 min-w-0 flex-col overflow-hidden border-b border-[#e9edef] lg:border-b-0 lg:border-r">
           <div className="flex items-center justify-between bg-[#f0f2f5] px-4 py-2.5">
             <span className="text-[15px] font-bold text-[#111b21]">Chats</span>
-            <span className="text-[11px] font-medium text-[#667781]">{list.length} conversations</span>
+            <span className="flex items-center gap-1.5 text-[11px] font-medium text-[#667781]">
+              <span className={`h-1.5 w-1.5 rounded-full ${live ? 'bg-[#25d366]' : 'bg-slate-300'}`} />
+              {live ? 'Live · ' : ''}
+              {list.length} conversations
+            </span>
           </div>
           <div className="space-y-2 border-b border-[#e9edef] px-3 py-2">
             <div className="relative">

@@ -15,10 +15,17 @@ function apiPlugin(mode: string): Plugin {
   return {
     name: 'almahy-api',
     configureServer(server) {
-      server.middlewares.use(handler());
+      const api = handler();
+      server.middlewares.use(api);
+      // Vite keeps its own upgrade listener for hot reload, so other paths are left alone.
+      server.httpServer?.on('upgrade', (req, socket, head) => void api.live.upgrade(req, socket, head));
+      server.httpServer?.on('close', api.live.close);
     },
     configurePreviewServer(server) {
-      server.middlewares.use(handler());
+      const api = handler();
+      server.middlewares.use(api);
+      server.httpServer.on('upgrade', (req, socket, head) => void api.live.upgrade(req, socket, head));
+      server.httpServer.on('close', api.live.close);
     },
   };
 }

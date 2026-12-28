@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import type { TrainingStore } from '../training/store';
 import type { AutopilotStatus } from './types';
 import { autopilotApi } from './client';
+import { useLiveRefresh } from './live';
 
 const VERSION_KEY = 'almahy.server.version.v1';
 const DIRTY_KEY = 'almahy.server.dirty.v1';
@@ -147,6 +148,8 @@ export function useServerSync(store: TrainingStore): ServerSync {
       })
       .catch(() => setStatus(null));
   }, [pull]);
+
+  useLiveRefresh(['conversations', 'training'], refreshStatus, 2000);
 
   useEffect(() => {
     refreshStatus();

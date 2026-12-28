@@ -190,22 +190,83 @@ export async function callAiModel(
 /* Fast research & retrieval across Q&A + uploaded documents           */
 /* ------------------------------------------------------------------ */
 
-const ALL_QA_LIMIT = 50;
-const ALL_DOC_CHARS = 18_000;
+const ALL_QA_LIMIT = 90;
+const ALL_DOC_CHARS = 24_000;
 
 interface Context {
   qas: QA[];
   chunks: { doc: TrainingDoc; text: string }[];
 }
 
-function overlapScore(q: Set<string>, text: string, data: TrainingData): number {
-  const k = new Set(conceptTokens(text, lexiconFor(data), false));
-  if (k.size === 0 || q.size === 0) return 0;
-  let overlap = 0;
-  q.forEach((t) => {
-    if (tokensMatchFuzzy(t, k)) overlap++;
-  });
-  return overlap / Math.sqrt(q.size * k.size);
+const searchCache = new Map<string, Set<string>>();
+function searchTerms(text: string, data: TrainingData): Set<string> {
+  const lex = lexiconFor(data);
+  const key = lex.signature + '\u0001' + text;
+  let hit = searchCache.get(key);
+  if (!hit) {
+    if (searchCache.size > 5000) searchCache.clear();
+    hit = new Set(conceptTokens(text, lex, false));
+    searchCache.set(key, hit);
+  }
+  return hit;
+}
+
+/** Ranks texts by the client's words, giving rare words more weight than common ones. */
+function rank<T>(
+  items: T[],
+  textOf: (t: T) => string,
+  q: Set<string>,
+  data: TrainingData,
+  boost: (t: T) => number = () => 0
+): T[] {
+  const terms = items.map((t) => searchTerms(textOf(t), data));
+  const scores = items.map(() => 0);
+  for (const word of q) {
+    const hits = terms.map((k) => tokensMatchFuzzy(word, k));
+    const n = hits.filter(Boolean).length;
+    if (!n) continue;
+    const weight = Math.log(1 + items.length / n);
+    hits.forEach((h, i) => h && (scores[i] += weight));
+  }
+  return items
+    .map((t, i) => ({ t, s: scores[i] / Math.sqrt(Math.max(8, terms[i].size)) + boost(t), i }))
+    .sort((a, b) => b.s - a.s || a.i - b.i)
+    .map((x) => x.t);
+}
+
+/** How closely the client's message follows one way of asking this question. */
+function questionFit(qa: QA, q: Set<string>, data: TrainingData): number {
+  if (!q.size) return 0;
+  let best = 0;
+  for (const v of qaVariants(qa)) {
+    const k = searchTerms(v, data);
+    if (!k.size) continue;
+    let hit = 0;
+    for (const w of q) if (tokensMatchFuzzy(w, k)) hit++;
+    best = Math.max(best, hit / Math.sqrt(q.size * k.size));
+  }
+  return best;
+}
+
+/** Document passages, each keeping the heading of the paragraph it came from. */
+function passages(doc: TrainingDoc): { doc: TrainingDoc; text: string }[] {
+  return doc.text
+    .split(/\n{2,}/)
+    .map((p) => p.trim())
+    .filter(Boolean)
+    .flatMap((p) => {
+      const lines = p.split('\n').map((l) => l.trim()).filter(Boolean);
+      // A list of separate facts is searched line by line.
+      if (lines.length > 1 && p.length > 500) {
+        const head = lines[0].endsWith(':') ? lines.shift()! : '';
+        return lines.flatMap((l) => chunkDoc(l).map((text) => ({ doc, text: head ? `${head} ${text}` : text })));
+      }
+      const parts = chunkDoc(p);
+      if (parts.length < 2) return parts.map((text) => ({ doc, text }));
+      const colon = p.indexOf(':');
+      const head = colon > 0 && colon <= 90 ? p.slice(0, colon) : '';
+      return parts.map((text, i) => ({ doc, text: i && head ? `${head}: ${text}` : text }));
+    });
 }
 
 /** Searches across taught Q&As (including starter samples if no custom ones yet) and all uploaded documents. */
@@ -214,28 +275,44 @@ export function retrieveContext(message: string, data: TrainingData): Context {
   const real = data.qas.filter((x) => !x.sample);
   const sourceQas = real.length > 0 ? real : data.qas;
 
-  const qas =
-    sourceQas.length <= ALL_QA_LIMIT
-      ? sourceQas
-      : sourceQas
-          .map((qa) => ({
-            qa,
-            s: overlapScore(q, [...qaVariants(qa), qa.answer].join(' '), data),
-          }))
-          .sort((a, b) => b.s - a.s)
-          .slice(0, 20)
-          .map((x) => x.qa);
+  let qas = sourceQas;
+  if (sourceQas.length > ALL_QA_LIMIT) {
+    const top = rank(
+      sourceQas,
+      (qa) => [...qaVariants(qa), qa.answer, qa.translation ?? ''].join(' '),
+      q,
+      data,
+      (qa) => 3 * questionFit(qa, q, data)
+    );
+    qas = top.slice(0, 30);
+    // Keep the firm's overview at hand even when the question is about something narrow.
+    for (const qa of sourceQas) {
+      if ((qa.id === 'web-about' || qa.id === 'web-services') && !qas.includes(qa)) qas.push(qa);
+    }
+  }
 
-  const allChunks = data.docs.flatMap((doc) => chunkDoc(doc.text).map((text) => ({ doc, text })));
+  const allChunks = data.docs.flatMap(passages);
   const totalChars = allChunks.reduce((n, c) => n + c.text.length, 0);
-  const chunks =
-    totalChars <= ALL_DOC_CHARS
-      ? allChunks
-      : allChunks
-          .map((c) => ({ c, s: overlapScore(q, c.text, data) }))
-          .sort((a, b) => b.s - a.s)
-          .slice(0, 8)
-          .map((x) => x.c);
+  let chunks = allChunks;
+  if (totalChars > ALL_DOC_CHARS) {
+    // The first document usually holds the firm's basic facts, so it is always included.
+    const core: typeof allChunks = [];
+    let size = 0;
+    for (const c of allChunks) {
+      if (c.doc !== data.docs[0] || size + c.text.length > 6000) break;
+      core.push(c);
+      size += c.text.length;
+    }
+    const kept = new Set(core);
+    const rest = rank(
+      allChunks.filter((c) => !kept.has(c)),
+      (c) => c.text.replace(/https?:\/\/\S+/g, ''),
+      q,
+      data,
+      (c) => (c.doc.source === 'Articles' ? -0.15 : 0)
+    );
+    chunks = [...core, ...rest.slice(0, 20)];
+  }
 
   return { qas, chunks };
 }
@@ -255,7 +332,15 @@ export function buildAiPrompt(
 ): string {
   const s = data.settings;
   const rules = data.customRules.filter((r) => r.enabled).map((r) => `- ${r.text}`);
-  const knowledgeQa = ctx.qas.map(qaPromptText).join('\n\n');
+  // Only the version in the client's language is sent, which keeps the prompt short.
+  const knowledgeQa = ctx.qas
+    .map((qa) => {
+      if (!style) return qaPromptText(qa);
+      const lang = s.mirrorStyle === false ? qa.lang : style.replyLang;
+      const answer = lang !== qa.lang && qa.translation?.trim() ? qa.translation.trim() : qa.answer;
+      return `Q: ${qa.question}\nA: ${answer}${qa.followUp?.trim() ? `\nThen ask: ${qa.followUp.trim()}` : ''}`;
+    })
+    .join('\n\n');
   const knowledgeDocs = ctx.chunks.map((c) => `[${c.doc.title}]\n${c.text}`).join('\n\n');
   const routes = (data.whatsappRoutes ?? [])
     .filter((r) => r.enabled)
@@ -296,6 +381,9 @@ export function buildAiPrompt(
     `- First, carefully research the APPROVED KNOWLEDGE (Q&As and uploaded PDF/Word/Excel documents) below to answer the client's question.`,
     `- If the client greets you or makes small talk ("Hi", "How are you", "Are you there"), answer it simply and warmly like a person would, then ask one open question such as how you can help. Do not list services.`,
     `- If the client asks a question covered in the Q&As or documents, synthesize the exact facts into a natural, human reply.`,
+    `- Speak as the firm ("we", "our team"). Do not say "the website says" or "the firm states".`,
+    `- If the client only says "help", "info" or something equally vague and the conversation gives no topic, ask what they need help with. Do not guess a service.`,
+    `- If the client asks about the status of their own case and no case facts are given, say our team will check and get back to them. Never ask the client to hold on or wait for you.`,
     `- Every meeting, call or consultation is between the client and the firm's own people. Always describe it as a meeting with "our team" (Arabic: "فريقنا"). Never say or imply that you, an AI or an assistant will attend or host it. If asked who will be there, say a member of our team will meet them.`,
     `- If the client asks for a meeting or consultation, warmly offer to arrange one with our team and ask which day and time work best for them.`,
     opts.offerCall
@@ -303,7 +391,7 @@ export function buildAiPrompt(
       : '',
     ...(opts.allowSensitive
       ? [
-          `- Sensitive topics (listed below) are allowed: answer them yourself carefully and helpfully using only general information and the approved knowledge. Never guarantee an outcome, never state a deadline or fee that is not in the knowledge, and end by saying their lawyer has been informed and will follow up personally:`,
+          `- Sensitive topics (listed below) are allowed: answer them yourself carefully and helpfully using only general information and the approved knowledge. Never guarantee an outcome, never state a deadline or fee that is not in the knowledge, and end by saying our team will follow up personally:`,
         ]
       : [`- If the client asks about any of these sensitive lawyer-only topics, reply with: [[ESCALATE]]`]),
     ...data.escalateTopics.map((t) => `  - ${t}`),
@@ -341,7 +429,9 @@ export async function askAssistantAi(
       .map((x) => lex.labels.get(x) ?? x),
   };
   const s = data.settings;
-  const ctx = retrieveContext(message, data);
+  // Earlier client messages help find the right facts for a follow-up question.
+  const earlier = history.filter((h) => h.role === 'user').slice(-2).map((h) => h.content);
+  const ctx = retrieveContext(clientConcepts(message, data).size > 2 ? message : [message, ...earlier].join(' '), data);
   const routedStaff = matchStaffRoute(message, data);
 
   const provider: AiProvider = s.aiProvider || 'openai';
