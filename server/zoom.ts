@@ -128,13 +128,15 @@ export async function createMeeting(
   localStart: string,
   minutes: number,
   /** The AI receptionist and the client can be in the call before the lawyer, so no waiting room. */
-  openRoom = false
+  openRoom = false,
+  agenda = ''
 ): Promise<{ joinUrl: string; startUrl: string; id: string; uuid: string; aiSummary: boolean }> {
   const create = (aiSummary: boolean) =>
     zoomFetch(cfg, `/users/${encodeURIComponent(cfg.zoom.userId)}/meetings`, {
       method: 'POST',
       body: JSON.stringify({
         topic: topic.slice(0, 190),
+        ...(agenda ? { agenda: agenda.slice(0, 2000) } : {}),
         type: 2,
         start_time: localStart,
         timezone: 'Asia/Dubai',

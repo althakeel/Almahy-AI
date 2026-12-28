@@ -1,6 +1,7 @@
 export type NavPage =
   | 'overview'
   | 'inbox'
+  | 'meetings'
   | 'autopilot'
   | 'approvals'
   | 'workflows'

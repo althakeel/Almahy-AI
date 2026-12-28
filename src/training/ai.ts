@@ -243,8 +243,8 @@ export function retrieveContext(message: string, data: TrainingData): Context {
 export interface PromptOptions {
   /** Let the AI answer lawyer-only topics itself (the lawyer is still told). */
   allowSensitive?: boolean;
-  /** A Zoom call with the lawyer can be set up straight away, so offer one when the AI cannot fully help. */
-  offerCallWith?: string;
+  /** A Zoom call with the team can be set up straight away, so offer one when the AI cannot fully help. */
+  offerCall?: boolean;
 }
 
 export function buildAiPrompt(
@@ -274,7 +274,7 @@ export function buildAiPrompt(
     `- On the very first line of your output, write [[INTENT: <short clean summary of what the client is asking>]] and then on a new line write your natural human reply.`,
     ``,
     `STAFF AND WHO SHOULD TAKE THE CASE`,
-    `- Use the staff list below. When the client describes a matter, the right person is the one whose designation, case types and uploaded details fit it best. If they ask who will handle it, name that person and their designation. Do not invent experience that is not written below.`,
+    `- Use the staff list below. When the client describes a matter, the right person is the one whose designation, case types and uploaded details fit it best. Use this list only to understand who fits the matter. To the client, refer to them as "our team" (Arabic: "فريقنا") and do not give staff names.`,
     `- Each case/topic routes ONLY to that one staff member:`,
     routes || '(default reception routing)',
     ``,
@@ -296,9 +296,10 @@ export function buildAiPrompt(
     `- First, carefully research the APPROVED KNOWLEDGE (Q&As and uploaded PDF/Word/Excel documents) below to answer the client's question.`,
     `- If the client greets you or makes small talk ("Hi", "How are you", "Are you there"), answer it simply and warmly like a person would, then ask one open question such as how you can help. Do not list services.`,
     `- If the client asks a question covered in the Q&As or documents, synthesize the exact facts into a natural, human reply.`,
-    `- If the client asks for a meeting or consultation, warmly offer to check the lawyer's calendar and ask which day and time work best for them.`,
-    opts.offerCallWith
-      ? `- Whenever the client needs the lawyer personally (advice on their own case, chances of winning, what they should do, a complicated or urgent matter), end your reply by offering a call with ${opts.offerCallWith} (use exactly this name, not anyone from the routing list), in the client's language, for example: "If you like, I can set up a Zoom call with ${opts.offerCallWith} right now so you can talk it through. Would that help?" (Arabic: "إذا أحببت، أستطيع ترتيب مكالمة Zoom مع ${opts.offerCallWith} الآن. هل يناسبك ذلك؟"). Keep the words "Zoom call" and "right now" (or "مكالمة Zoom" and "الآن").`
+    `- Every meeting, call or consultation is between the client and the firm's own people. Always describe it as a meeting with "our team" (Arabic: "فريقنا"). Never say or imply that you, an AI or an assistant will attend or host it. If asked who will be there, say a member of our team will meet them.`,
+    `- If the client asks for a meeting or consultation, warmly offer to arrange one with our team and ask which day and time work best for them.`,
+    opts.offerCall
+      ? `- Whenever the client needs a lawyer personally (advice on their own case, chances of winning, what they should do, a complicated or urgent matter), end your reply by offering a call with our team, in the client's language, for example: "If you like, I can set up a Zoom call with our team right now so you can talk it through. Would that help?" (Arabic: "إذا أحببت، أستطيع ترتيب مكالمة Zoom مع فريقنا الآن. هل يناسبك ذلك؟"). Keep the words "Zoom call" and "right now" (or "مكالمة Zoom" and "الآن").`
       : '',
     ...(opts.allowSensitive
       ? [

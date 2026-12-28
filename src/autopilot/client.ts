@@ -7,6 +7,8 @@ import type {
   ConnectionField,
   Conversation,
   ConversationSummary,
+  MeetingDraft,
+  MeetingDraftResult,
   MeetingInfo,
   RelevanceTest,
   TrainingFile,
@@ -75,13 +77,16 @@ export const autopilotApi = {
     return r.blob();
   },
   setMode: (id: string, mode: 'ai' | 'staff') => call<Conversation>(`${conv(id)}/mode`, post({ mode })),
-  startZoom: (id: string, startAt: string | null, ai: boolean) =>
-    call<Conversation>(`${conv(id)}/zoom`, post({ startAt, ai })),
+  startZoom: (id: string, startAt: string | null) => call<Conversation>(`${conv(id)}/zoom`, post({ startAt })),
   decideCall: (id: string, decision: 'approve' | 'decline') =>
     call<Conversation>(`${conv(id)}/approval`, post({ decision })),
   markSeen: (id: string) => call<{ ok: boolean }>(`${conv(id)}/seen`, post({})),
   remove: (id: string) => call<{ ok: boolean }>(conv(id), { method: 'DELETE' }),
   meetings: () => call<{ meetings: MeetingInfo[] }>('/api/autopilot/meetings').then((r) => r.meetings),
+  planMeeting: (text: string, draft?: MeetingDraft) =>
+    call<MeetingDraftResult>('/api/autopilot/meetings/plan', post({ text, draft })),
+  createMeeting: (draft: MeetingDraft, sendWhatsApp: boolean) =>
+    call<{ meeting: MeetingInfo; sent: boolean; problem?: string }>('/api/autopilot/meetings', post({ draft, sendWhatsApp })),
   activity: () => call<{ activity: ActivityEntry[] }>('/api/autopilot/activity').then((r) => r.activity),
   simulate: (text: string, routeId?: string, phone?: string) =>
     call<Conversation>('/api/autopilot/simulate', post({ text, routeId, phone, name: 'Test client' })),

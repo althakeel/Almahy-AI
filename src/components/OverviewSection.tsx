@@ -147,11 +147,11 @@ export const OverviewSection: React.FC<Props> = ({ approvals, integrations, trai
           opts: { integrationId: 'zoom' },
         },
         {
-          label: 'AI receptionist',
-          ok: live.recall && training.data.settings.zoomVoiceAgent,
-          okText: 'Joins Zoom calls',
-          badText: live.recall ? 'Switched off' : 'Not set up',
-          page: 'integrations',
+          label: 'Client meetings',
+          ok: true,
+          okText: 'With our team',
+          badText: 'With our team',
+          page: 'meetings',
         },
         {
           label: 'Google Calendar',

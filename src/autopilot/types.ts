@@ -46,6 +46,34 @@ export interface MeetingInfo {
   /** The AI receptionist, when one was sent to this call. */
   ai?: { code: string; label: string; detail?: string };
   summary?: 'pending' | 'done' | 'none';
+  title?: string;
+  agenda?: string;
+  notes?: string;
+}
+
+/** A Zoom meeting the AI prepared from what staff typed. Staff check it before it is created. */
+export interface MeetingDraft {
+  /** Existing WhatsApp chat of this client, or '' for a new client. */
+  convId: string;
+  clientName: string;
+  /** Digits with country code, or '' when there is no WhatsApp number. */
+  clientPhone: string;
+  title: string;
+  /** What the meeting is about. Saved in Zoom. */
+  agenda: string;
+  /** Background on the client for the team only. */
+  notes: string;
+  /** UAE time, "2026-12-29T15:00", or '' when no time was given. */
+  start: string;
+  minutes: number;
+  staffId: string;
+  lang: Lang;
+}
+
+export interface MeetingDraftResult {
+  draft: MeetingDraft;
+  /** What the AI understood, and anything it still needs. */
+  message: string;
 }
 
 export interface Slot {
@@ -104,6 +132,8 @@ export interface Conversation {
   meetingStartsAt?: string;
   zoomJoinUrl?: string;
   summaryCheckedAt?: string;
+  /** Details of a meeting created from the Meetings page. */
+  meetingBrief?: { title: string; agenda: string; notes: string };
   /** Recent WhatsApp message IDs, so a repeated webhook is not answered twice. */
   seenIds: string[];
   /** True for chats created from the dashboard simulator. Nothing is sent to WhatsApp. */

@@ -186,6 +186,12 @@ async function prepare(cfg: ServerConfig): Promise<boolean> {
   return true;
 }
 
+/** True when the live site is the one receiving this instance's messages. */
+async function liveWebhookOn(cfg: ServerConfig): Promise<boolean> {
+  const s = await green<{ webhookUrl?: string }>(cfg, 'getSettings');
+  return Boolean(s?.webhookUrl?.endsWith(GREEN_WEBHOOK_PATH));
+}
+
 interface Notification {
   receiptId: number;
   body?: {
@@ -293,6 +299,7 @@ export function startGreenListener(
 ): void {
   const gen = (g.__almahyGreenGen = (g.__almahyGreenGen ?? 0) + 1);
   let prepared = '';
+  let checkedAt = 0;
   let lastError = '';
   const waiting = new Map<string, { msgs: Incoming[]; timer: ReturnType<typeof setTimeout> }>();
 
@@ -339,7 +346,14 @@ export function startGreenListener(
             continue;
           }
           prepared = account;
+          checkedAt = Date.now();
           log('info', 'Green API connected: new WhatsApp messages are answered as they arrive.');
+        } else if (Date.now() - checkedAt > 60_000) {
+          checkedAt = Date.now();
+          if (await liveWebhookOn(cfg).catch(() => false)) {
+            prepared = '';
+            continue;
+          }
         }
         const n = await green<Notification | null>(cfg, 'receiveNotification', {
           suffix: '?receiveTimeout=20',

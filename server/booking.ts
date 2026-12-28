@@ -177,15 +177,15 @@ export function instantSlot(s: AssistantSettings, lang: Lang, now = Date.now()):
   };
 }
 
-export function offerText(slots: Slot[], staffName: string, lang: Lang): string {
+export function offerText(slots: Slot[], lang: Lang): string {
   const list = slots.map((s, i) => `${i + 1}. ${s.label}`).join('\n');
   return lang === 'AR'
-    ? `المواعيد المتاحة مع ${staffName} (بتوقيت الإمارات):\n${list}\n\nيرجى الرد برقم الموعد المناسب، أو اقتراح وقت آخر.`
-    : `Here are the available times with ${staffName} (UAE time):\n${list}\n\nPlease reply with the number that suits you, or suggest another time.`;
+    ? `هذه المواعيد المتاحة لاجتماعك مع فريقنا (بتوقيت الإمارات):\n${list}\n\nيرجى الرد برقم الموعد المناسب، أو اقتراح وقت آخر.`
+    : `Here are the available times for a meeting with our team (UAE time):\n${list}\n\nPlease reply with the number that suits you, or suggest another time.`;
 }
 
-export function confirmText(slot: Slot, staffName: string, joinUrl: string, lang: Lang): string {
+export function confirmText(slot: Slot, joinUrl: string, lang: Lang): string {
   return lang === 'AR'
-    ? `تم تأكيد موعدك مع ${staffName} يوم ${slot.label} (بتوقيت الإمارات).\nرابط الاجتماع عبر Zoom:\n${joinUrl}\n\nإذا احتجت إلى تغيير الموعد، يرجى إعلامنا.`
-    : `Your meeting with ${staffName} is confirmed for ${slot.label} (UAE time).\nZoom link:\n${joinUrl}\n\nIf you need to change the time, just let us know.`;
+    ? `تم تأكيد اجتماعك مع فريقنا يوم ${slot.label} (بتوقيت الإمارات).\nرابط الاجتماع عبر Zoom:\n${joinUrl}\n\nسينضم إليك أحد أعضاء فريقنا في الموعد. إذا احتجت إلى تغيير الموعد، يرجى إعلامنا.`
+    : `Your meeting with our team is confirmed for ${slot.label} (UAE time).\nZoom link:\n${joinUrl}\n\nA member of our team will join you at that time. If you need to change it, just let us know.`;
 }

@@ -114,7 +114,7 @@ const WALLPAPER: React.CSSProperties = {
 const uaeInputToIso = (v: string) => new Date(`${v}:00+04:00`).toISOString();
 const uaeInputValue = (ms: number) => new Date(ms + 4 * 3600_000).toISOString().slice(0, 16);
 
-/** The client asked for a call: the lawyer accepts it, or lets the AI receptionist take it. */
+/** The client asked for a call: the lawyer accepts or declines it. */
 function CallApproval({ conv, onDone }: { conv: Conversation; onDone: (c: Conversation, approved: boolean) => void }) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
@@ -137,7 +137,7 @@ function CallApproval({ conv, onDone }: { conv: Conversation; onDone: (c: Conver
       <Video size={14} />
       <span className="min-w-0 flex-1">
         Call request {req.code}: {req.instant ? 'the client wants to talk now' : `for ${req.slot.label}`}. Waiting for{' '}
-        <b>{conv.staffName}</b> to accept; at {by} the AI receptionist takes the call.
+        <b>{conv.staffName}</b> to accept by {by}.
         {error && <span className="ml-2 text-red-700">{error}</span>}
       </span>
       <button
@@ -152,7 +152,7 @@ function CallApproval({ conv, onDone }: { conv: Conversation; onDone: (c: Conver
         onClick={() => void decide('decline')}
         className="cursor-pointer rounded-lg border border-violet-300 bg-white px-3 py-1.5 font-semibold text-violet-800 hover:bg-violet-100 disabled:opacity-50"
       >
-        AI takes it
+        Decline
       </button>
     </div>
   );
@@ -162,7 +162,6 @@ function ZoomCallButton({ conv, onDone }: { conv: Conversation; onDone: (c: Conv
   const [open, setOpen] = useState(false);
   const [when, setWhen] = useState<'now' | 'later'>('now');
   const [at, setAt] = useState(() => uaeInputValue(Math.ceil((Date.now() + 3600_000) / 1800_000) * 1800_000));
-  const [ai, setAi] = useState(true);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const box = useRef<HTMLDivElement>(null);
@@ -180,7 +179,7 @@ function ZoomCallButton({ conv, onDone }: { conv: Conversation; onDone: (c: Conv
     setBusy(true);
     setError('');
     try {
-      onDone(await autopilotApi.startZoom(conv.id, when === 'now' ? null : uaeInputToIso(at), ai));
+      onDone(await autopilotApi.startZoom(conv.id, when === 'now' ? null : uaeInputToIso(at)));
       setOpen(false);
     } catch (e) {
       setError((e as Error).message);
@@ -225,14 +224,9 @@ function ZoomCallButton({ conv, onDone }: { conv: Conversation; onDone: (c: Conv
             </label>
           )}
 
-          <label className="mt-3 flex cursor-pointer items-start gap-2 rounded-lg bg-[#e7f8f3] p-2.5 text-xs text-[#075e54]">
-            <input type="checkbox" checked={ai} onChange={(e) => setAi(e.target.checked)} className="mt-0.5 accent-[#008069]" />
-            <span>
-              <strong>AI receptionist joins and speaks to the client</strong>
-              <br />
-              It welcomes them, takes the case details and hands over when you join.
-            </span>
-          </label>
+          <p className="mt-3 rounded-lg bg-[#e7f8f3] p-2.5 text-xs text-[#075e54]">
+            The client is told this call is with our team. A team member joins the call.
+          </p>
 
           {error && <p className="mt-2 text-xs font-medium text-rose-600">{error}</p>}
           <button
@@ -735,7 +729,7 @@ export function InboxSection({
                   setNotice(
                     approved
                       ? 'Call accepted. The Zoom link was sent to the client.'
-                      : 'The AI receptionist takes this call. The Zoom link was sent to the client.'
+                      : 'Call declined. The client was told our team will contact them.'
                   );
                 }}
               />

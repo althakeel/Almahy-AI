@@ -245,15 +245,15 @@ export function AutopilotSection({ store, sync }: { store: TrainingStore; sync: 
               checked={s.autoBook}
               onChange={(v) => set({ autoBook: v })}
             />
-            <Row
-              title="AI receptionist joins Zoom calls"
-              desc="An AI voice joins each booked Zoom meeting at the start time, welcomes the client, collects the case details and answers general questions, then hands over when the lawyer joins. Never gives legal advice. Needs Recall.ai on the Connections page."
-              checked={s.zoomVoiceAgent}
-              onChange={(v) => set({ zoomVoiceAgent: v })}
-            />
+            <div className="py-3.5">
+              <p className="text-sm font-semibold text-slate-900">Meetings are with our team</p>
+              <p className="mt-0.5 text-xs text-slate-500">
+                Clients are told their meeting is with our team. Only your staff join client calls.
+              </p>
+            </div>
             <Row
               title="Lawyer accepts each call first"
-              desc="Before the Zoom link is sent, the AI asks the client what the case is about, picks the lawyer by their case keywords, and asks them on WhatsApp to reply YES. If the lawyer says no or does not answer in time, the AI receptionist takes the call and the lawyer gets the details."
+              desc="Before the Zoom link is sent, the AI asks the client what the case is about, picks the lawyer by their case keywords, and asks them on WhatsApp to reply YES. If the lawyer says no or does not answer in time, the client is told our team will contact them."
               checked={s.lawyerApproval}
               onChange={(v) => set({ lawyerApproval: v })}
             />
@@ -261,7 +261,7 @@ export function AutopilotSection({ store, sync }: { store: TrainingStore; sync: 
               <div className="flex items-center justify-between gap-4 pt-3.5">
                 <div>
                   <p className="text-sm font-semibold text-slate-900">Wait for the lawyer</p>
-                  <p className="mt-0.5 text-xs text-slate-500">After this, the AI receptionist takes the call.</p>
+                  <p className="mt-0.5 text-xs text-slate-500">After this, the client is told our team will contact them.</p>
                 </div>
                 <select
                   value={s.approvalWaitMin}

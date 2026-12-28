@@ -28,6 +28,7 @@ import {
   setGreenWebhook,
   startGreenListener,
 } from './greenapi';
+import { MEETING_LINE } from './meetingPlanner';
 import { checkImageKit, downloadStateFile, imageKitReady, uploadStateFile } from './imagekit';
 import { accessToken as googleToken, busyTimes } from './google';
 import { addSampleRows, readTrainingRows, setupSheet, sheetReady } from './sheets';
@@ -744,7 +745,7 @@ export function createApiHandler(getEnv: () => Env): ApiHandler {
       }
 
       if (path === '/api/autopilot/conversations' && method === 'GET') {
-        const list = await ap.db.listConversations();
+        const list = (await ap.db.listConversations()).filter((c) => c.lineId !== MEETING_LINE);
         return sendJson(res, 200, { conversations: list.map(summary) });
       }
 
@@ -808,7 +809,7 @@ export function createApiHandler(getEnv: () => Env): ApiHandler {
             }
           }
           try {
-            return sendJson(res, 200, await ap.startZoom(id, { startMs, ai: b.ai !== false }));
+            return sendJson(res, 200, await ap.startZoom(id, { startMs }));
           } catch (e) {
             return sendJson(res, 400, { error: (e as Error).message });
           }
@@ -828,6 +829,25 @@ export function createApiHandler(getEnv: () => Env): ApiHandler {
 
       if (path === '/api/autopilot/meetings' && method === 'GET') {
         return sendJson(res, 200, { meetings: await ap.meetings() });
+      }
+
+      if (path === '/api/autopilot/meetings/plan' && method === 'POST') {
+        const b = await readJson<{ text?: unknown; draft?: unknown }>(req, 40_000);
+        if (typeof b.text !== 'string' || !b.text.trim() || b.text.length > 4000) {
+          return sendJson(res, 400, { error: 'Tell the AI who the meeting is with and what it is about.' });
+        }
+        return sendJson(res, 200, await ap.planMeeting(b.text.trim(), b.draft ?? undefined));
+      }
+
+      if (path === '/api/autopilot/meetings' && method === 'POST') {
+        const b = await readJson<{ draft?: unknown; sendWhatsApp?: unknown }>(req, 40_000);
+        try {
+          const result = await ap.createPlannedMeeting(b.draft, b.sendWhatsApp === true);
+          await ap.db.flush();
+          return sendJson(res, 200, result);
+        } catch (e) {
+          return sendJson(res, 400, { error: (e as Error).message });
+        }
       }
 
       if (path === '/api/autopilot/activity' && method === 'GET') {

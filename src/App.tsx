@@ -11,6 +11,7 @@ import {
   ChevronDown,
   Inbox,
   Bot,
+  Video,
 } from 'lucide-react';
 import type { LucideIcon } from 'lucide-react';
 import {
@@ -26,6 +27,7 @@ import {
   NavPage,
 } from './types';
 import { InboxSection } from './components/InboxSection';
+import { MeetingsSection } from './components/MeetingsSection';
 import { AutopilotSection } from './components/AutopilotSection';
 import { useServerSync } from './autopilot/useServerSync';
 import { OverviewSection } from './components/OverviewSection';
@@ -38,7 +40,7 @@ import { AuditLogSection } from './components/AuditLogSection';
 import { useTrainingStore } from './training/store';
 
 const NAV_GROUPS: { label: string; ids: NavPage[]; collapsible?: boolean }[] = [
-  { label: 'Daily work', ids: ['overview', 'inbox'] },
+  { label: 'Daily work', ids: ['overview', 'inbox', 'meetings'] },
   { label: 'Set up', ids: ['training', 'autopilot', 'integrations'] },
   { label: 'More', ids: ['approvals', 'audit', 'workflows', 'architecture'], collapsible: true },
 ];
@@ -57,6 +59,13 @@ const NAV: { id: NavPage; label: string; sub: string; icon: LucideIcon; hint: st
     sub: 'Read and reply to clients',
     icon: Inbox,
     hint: 'Live WhatsApp conversations answered by the AI; take over at any time',
+  },
+  {
+    id: 'meetings',
+    label: 'Zoom meetings',
+    sub: 'Create one with the AI',
+    icon: Video,
+    hint: 'Tell the AI about a client and it prepares a Zoom meeting with your team',
   },
   {
     id: 'training',
@@ -388,6 +397,8 @@ export default function App() {
           )}
 
           {page === 'inbox' && <InboxSection store={training} initialFilter={inboxFilter} />}
+
+          {page === 'meetings' && <MeetingsSection store={training} live={live} onNavigate={handleNavigate} />}
 
           {page === 'autopilot' && <AutopilotSection store={training} sync={sync} />}
 

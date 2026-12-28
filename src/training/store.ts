@@ -183,8 +183,8 @@ export const DEFAULT_SETTINGS: AssistantSettings = {
     "This matter needs your lawyer's personal attention. I have passed it on, and they will contact you shortly.",
   escalationAr: 'هذا الموضوع يحتاج إلى متابعة المحامي شخصياً. تم تحويله إليه وسيتواصل معك قريباً.',
   schedulingEn:
-    'I would be happy to arrange a meeting with your lawyer. Which day and time would suit you?',
-  schedulingAr: 'يسعدني ترتيب اجتماع مع المحامي. ما اليوم والوقت المناسبان لك؟',
+    'I would be happy to arrange a meeting with our team. Which day and time would suit you?',
+  schedulingAr: 'يسعدني ترتيب اجتماع مع فريقنا. ما اليوم والوقت المناسبان لك؟',
   humanVersion: 3,
   aiEnabled: true,
   aiProvider: 'openai',
@@ -199,7 +199,7 @@ export const DEFAULT_SETTINGS: AssistantSettings = {
   autoReplyMode: 'all',
   aiHandlesSensitive: true,
   autoBook: true,
-  zoomVoiceAgent: true,
+  zoomVoiceAgent: false,
   lawyerApproval: true,
   approvalWaitMin: 5,
   autoLearn: true,
@@ -995,14 +995,22 @@ export function askAssistant(message: string, data: TrainingData, isFirst: boole
   if (best && best.score >= 0.75) return qaReply(best);
 
   // 3. Meeting request (any language). A clearly matching taught answer already won above.
-  const wantsMeeting = q.has('#meeting') || (q.has('#book') && q.has('#consultation'));
+  const wantsMeeting =
+    q.has('#meeting') ||
+    (q.has('#book') && q.has('#consultation')) ||
+    /\b(speak|talk|chat)\s+(to|with)\s+(someone|somebody|anyone|(a|an|the|your|one of your)\s+(team|lawyer|advocate|consultant|member|person|staff))/i.test(message) ||
+    /(أتحدث|اتحدث|أتكلم|اتكلم|أكلم|اكلم)\s+(مع|إلى|الى)?\s*(أحد|احد|شخص|فريق|الفريق|محامي|المحامي)/.test(message);
   if (wantsMeeting) {
     return {
       ...common,
       kind: 'scheduling',
       confidence: 0.9,
       reason: `Meeting request detected — assigned to ${routedStaff?.staffName ?? 'scheduling coordinator'}`,
-      reply: wrap(lang === 'AR' ? s.schedulingAr : s.schedulingEn),
+      reply: wrap(
+        lang === 'AR'
+          ? /فريق/.test(s.schedulingAr) ? s.schedulingAr : DEFAULT_SETTINGS.schedulingAr
+          : /\bteam\b/i.test(s.schedulingEn) ? s.schedulingEn : DEFAULT_SETTINGS.schedulingEn
+      ),
     };
   }
 
@@ -1149,6 +1157,7 @@ export function buildSystemPrompt(d: TrainingData): string {
     `Then reply: "${s.escalationEn}"`,
     ``,
     `MEETINGS & AUTO-SCHEDULING`,
+    `- Every meeting or call is with the firm's own people. Describe it to the client as a meeting with "our team" and never say that you or an AI will attend it.`,
     `- If the client asks for a meeting or call, reply along these lines: "${s.schedulingEn}"`,
     `- Offer only times that are free in the lawyer's calendar, then create the Zoom meeting and send the link.`,
     ``,

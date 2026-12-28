@@ -2314,8 +2314,8 @@ A: ${q.answer}`).join("\n\n").slice(0, 5e3);
     conv.caseDetails ? `- What they told us the matter is about: "${conv.caseDetails.replace(/\s+/g, " ").slice(0, 600)}"` : "",
     (() => {
       const route = data.whatsappRoutes.find((r) => r.enabled && r.staffName === conv.staffName);
-      const about = [route?.profile, ...(route?.profileFiles ?? []).map((f) => f.text)].filter(Boolean).join(" ").replace(/\s+/g, " ").slice(0, 400);
-      return about ? `- About ${lawyer}: ${about}` : "";
+      const about2 = [route?.profile, ...(route?.profileFiles ?? []).map((f) => f.text)].filter(Boolean).join(" ").replace(/\s+/g, " ").slice(0, 400);
+      return about2 ? `- About ${lawyer}: ${about2}` : "";
     })(),
     `- Read the WhatsApp chat at the end before you speak. If ${client} already said what the matter is about, do not ask again from scratch: mention it ("you mentioned the problem with your landlord...") and ask for the next missing detail. If the chat has no real details yet, simply ask what brings them in today.`,
     opts.lawyerAway ? `- ${lawyer} is not available to join this call, so you are handling it. Take the full details carefully, answer what you can from the firm information, and tell ${client} that ${lawyer} will review everything and follow up with them on WhatsApp.` : opts.afterHours ? `- It is outside office hours, so ${lawyer} may not be able to join. If nobody from the firm joins, take the details, then tell ${client} that ${lawyer} will have everything and will contact them on WhatsApp during office hours.` : `- ${lawyer} will join shortly. Until then, take the details so ${lawyer} does not have to start from zero.`,
@@ -2518,9 +2518,9 @@ function describeConnections(env, dataDir) {
 // server/booking.ts
 var UAE_OFFSET_MS = 4 * 36e5;
 var MIN_NOTICE_MS = 2 * 36e5;
-var parseHm = (s, fallback) => {
+var parseHm = (s, fallback2) => {
   const m = /^(\d{1,2}):(\d{2})$/.exec(s.trim());
-  return m ? Number(m[1]) * 60 + Number(m[2]) : fallback;
+  return m ? Number(m[1]) * 60 + Number(m[2]) : fallback2;
 };
 function uaeLocalIso(ms) {
   return new Date(ms + UAE_OFFSET_MS).toISOString().slice(0, 19);
@@ -2646,26 +2646,26 @@ function instantSlot(s, lang, now = Date.now()) {
     inHours
   };
 }
-function offerText(slots, staffName, lang) {
+function offerText(slots, lang) {
   const list = slots.map((s, i) => `${i + 1}. ${s.label}`).join("\n");
-  return lang === "AR" ? `\u0627\u0644\u0645\u0648\u0627\u0639\u064A\u062F \u0627\u0644\u0645\u062A\u0627\u062D\u0629 \u0645\u0639 ${staffName} (\u0628\u062A\u0648\u0642\u064A\u062A \u0627\u0644\u0625\u0645\u0627\u0631\u0627\u062A):
+  return lang === "AR" ? `\u0647\u0630\u0647 \u0627\u0644\u0645\u0648\u0627\u0639\u064A\u062F \u0627\u0644\u0645\u062A\u0627\u062D\u0629 \u0644\u0627\u062C\u062A\u0645\u0627\u0639\u0643 \u0645\u0639 \u0641\u0631\u064A\u0642\u0646\u0627 (\u0628\u062A\u0648\u0642\u064A\u062A \u0627\u0644\u0625\u0645\u0627\u0631\u0627\u062A):
 ${list}
 
-\u064A\u0631\u062C\u0649 \u0627\u0644\u0631\u062F \u0628\u0631\u0642\u0645 \u0627\u0644\u0645\u0648\u0639\u062F \u0627\u0644\u0645\u0646\u0627\u0633\u0628\u060C \u0623\u0648 \u0627\u0642\u062A\u0631\u0627\u062D \u0648\u0642\u062A \u0622\u062E\u0631.` : `Here are the available times with ${staffName} (UAE time):
+\u064A\u0631\u062C\u0649 \u0627\u0644\u0631\u062F \u0628\u0631\u0642\u0645 \u0627\u0644\u0645\u0648\u0639\u062F \u0627\u0644\u0645\u0646\u0627\u0633\u0628\u060C \u0623\u0648 \u0627\u0642\u062A\u0631\u0627\u062D \u0648\u0642\u062A \u0622\u062E\u0631.` : `Here are the available times for a meeting with our team (UAE time):
 ${list}
 
 Please reply with the number that suits you, or suggest another time.`;
 }
-function confirmText(slot, staffName, joinUrl, lang) {
-  return lang === "AR" ? `\u062A\u0645 \u062A\u0623\u0643\u064A\u062F \u0645\u0648\u0639\u062F\u0643 \u0645\u0639 ${staffName} \u064A\u0648\u0645 ${slot.label} (\u0628\u062A\u0648\u0642\u064A\u062A \u0627\u0644\u0625\u0645\u0627\u0631\u0627\u062A).
+function confirmText(slot, joinUrl, lang) {
+  return lang === "AR" ? `\u062A\u0645 \u062A\u0623\u0643\u064A\u062F \u0627\u062C\u062A\u0645\u0627\u0639\u0643 \u0645\u0639 \u0641\u0631\u064A\u0642\u0646\u0627 \u064A\u0648\u0645 ${slot.label} (\u0628\u062A\u0648\u0642\u064A\u062A \u0627\u0644\u0625\u0645\u0627\u0631\u0627\u062A).
 \u0631\u0627\u0628\u0637 \u0627\u0644\u0627\u062C\u062A\u0645\u0627\u0639 \u0639\u0628\u0631 Zoom:
 ${joinUrl}
 
-\u0625\u0630\u0627 \u0627\u062D\u062A\u062C\u062A \u0625\u0644\u0649 \u062A\u063A\u064A\u064A\u0631 \u0627\u0644\u0645\u0648\u0639\u062F\u060C \u064A\u0631\u062C\u0649 \u0625\u0639\u0644\u0627\u0645\u0646\u0627.` : `Your meeting with ${staffName} is confirmed for ${slot.label} (UAE time).
+\u0633\u064A\u0646\u0636\u0645 \u0625\u0644\u064A\u0643 \u0623\u062D\u062F \u0623\u0639\u0636\u0627\u0621 \u0641\u0631\u064A\u0642\u0646\u0627 \u0641\u064A \u0627\u0644\u0645\u0648\u0639\u062F. \u0625\u0630\u0627 \u0627\u062D\u062A\u062C\u062A \u0625\u0644\u0649 \u062A\u063A\u064A\u064A\u0631 \u0627\u0644\u0645\u0648\u0639\u062F\u060C \u064A\u0631\u062C\u0649 \u0625\u0639\u0644\u0627\u0645\u0646\u0627.` : `Your meeting with our team is confirmed for ${slot.label} (UAE time).
 Zoom link:
 ${joinUrl}
 
-If you need to change the time, just let us know.`;
+A member of our team will join you at that time. If you need to change it, just let us know.`;
 }
 
 // server/http.ts
@@ -3119,6 +3119,10 @@ async function prepare(cfg) {
   await green(cfg, "setSettings", { body: { webhookUrl: "", incomingWebhook: "yes" } });
   return true;
 }
+async function liveWebhookOn(cfg) {
+  const s = await green(cfg, "getSettings");
+  return Boolean(s?.webhookUrl?.endsWith(GREEN_WEBHOOK_PATH));
+}
 var MAX_AGE_SEC = 15 * 60;
 function fromGreenWebhook(cfg, payload) {
   const body = payload;
@@ -3173,6 +3177,7 @@ function merge(msgs) {
 function startGreenListener(getCfg, onMessage, log) {
   const gen = g.__almahyGreenGen = (g.__almahyGreenGen ?? 0) + 1;
   let prepared = "";
+  let checkedAt = 0;
   let lastError = "";
   const waiting = /* @__PURE__ */ new Map();
   const queue = (msg) => {
@@ -3215,7 +3220,14 @@ function startGreenListener(getCfg, onMessage, log) {
             continue;
           }
           prepared = account;
+          checkedAt = Date.now();
           log("info", "Green API connected: new WhatsApp messages are answered as they arrive.");
+        } else if (Date.now() - checkedAt > 6e4) {
+          checkedAt = Date.now();
+          if (await liveWebhookOn(cfg).catch(() => false)) {
+            prepared = "";
+            continue;
+          }
         }
         const n = await green(cfg, "receiveNotification", {
           suffix: "?receiveTimeout=20",
@@ -3397,6 +3409,173 @@ async function notifyStaff(cfg, lineId, staffPhone, client, summary2) {
   }
   await sendText2(cfg, lineId, to, `Almahy AI \xB7 ${client}
 ${summary2}`);
+}
+
+// server/meetingPlanner.ts
+var MEETING_LINE = "meeting";
+var str = (v, max) => typeof v === "string" ? v.trim().slice(0, max) : "";
+function cleanPhone(v) {
+  let d = typeof v === "string" ? v.replace(/\D/g, "") : "";
+  if (d.startsWith("00")) d = d.slice(2);
+  if (/^05\d{8}$/.test(d)) d = `971${d.slice(1)}`;
+  return d.length >= 8 && d.length <= 15 ? d : "";
+}
+var uaeInputMs = (v) => /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/.test(v) ? Date.parse(`${v}:00+04:00`) : NaN;
+function cleanDraft(raw, data) {
+  const r = raw && typeof raw === "object" ? raw : {};
+  const start = str(r.start, 16).replace(" ", "T");
+  const minutes = Math.round(Number(r.minutes));
+  const staffId = str(r.staffId, 100);
+  return {
+    convId: str(r.convId, 200),
+    clientName: str(r.clientName, 80),
+    clientPhone: cleanPhone(r.clientPhone),
+    title: str(r.title, 150),
+    agenda: str(r.agenda, 2e3),
+    notes: str(r.notes, 2e3),
+    start: Number.isFinite(uaeInputMs(start)) ? start : "",
+    minutes: minutes >= 10 && minutes <= 240 ? minutes : Math.max(15, data.settings.slotMinutes || 30),
+    staffId: data.whatsappRoutes.some((x) => x.enabled && x.id === staffId) ? staffId : "",
+    lang: r.lang === "AR" ? "AR" : "EN"
+  };
+}
+var meetingClients = (all) => all.filter((c) => !c.test && !c.clientPhone.includes("@")).sort((a, b) => Date.parse(b.lastAt) - Date.parse(a.lastAt));
+var about = (c) => (c.caseDetails || c.messages.filter((m) => m.from === "client" && !m.text.startsWith("[")).slice(-4).map((m) => m.text).join(" / ")).replace(/\s+/g, " ").slice(0, 300);
+function findClient(text, clients) {
+  const digits2 = text.replace(/[\s+()-]/g, "");
+  const byPhone = clients.find((c) => c.clientPhone.length >= 8 && digits2.includes(c.clientPhone.slice(-9)));
+  if (byPhone) return byPhone;
+  const words = new Set(text.toLowerCase().split(/[^\p{L}\p{N}]+/u).filter(Boolean));
+  const hits = clients.filter(
+    (c) => c.clientName.toLowerCase().split(/[^\p{L}\p{N}]+/u).some((w) => w.length >= 3 && words.has(w))
+  );
+  return hits.length === 1 ? hits[0] : void 0;
+}
+function fallback(text, prev, clients) {
+  const d = { ...prev };
+  const c = findClient(text, clients);
+  if (c) {
+    d.convId = c.id;
+    d.clientName = c.clientName;
+    d.clientPhone = c.clientPhone;
+    d.lang = c.lang;
+  } else {
+    const phone = cleanPhone(/\+?\d[\d\s-]{7,16}\d/.exec(text)?.[0]);
+    if (phone) d.clientPhone = phone;
+    const name = /\b(?:with|for|client)\s+((?:[A-Z][\p{L}'-]+)(?:\s+[A-Z][\p{L}'-]+)?)/u.exec(text)?.[1];
+    if (name && !d.clientName) d.clientName = name;
+  }
+  const now = Date.now();
+  const t = text.toLowerCase();
+  const time = /\b(\d{1,2})(?::(\d{2}))?\s*(am|pm)\b|\b(\d{1,2}):(\d{2})\b/.exec(t);
+  if (time) {
+    let h = Number(time[1] ?? time[4]);
+    const m = Number(time[2] ?? time[5] ?? 0);
+    if (time[3] === "pm" && h < 12) h += 12;
+    if (time[3] === "am" && h === 12) h = 0;
+    const days = ["sunday", "monday", "tuesday", "wednesday", "thursday", "friday", "saturday"];
+    const today = new Date(now + 4 * 36e5).getUTCDay();
+    const named = days.findIndex((x) => t.includes(x));
+    let ahead = /tomorrow|غدا|بكرة/.test(t) ? 1 : named >= 0 ? (named - today + 7) % 7 : 0;
+    let day = uaeLocalIso(now + ahead * 864e5).slice(0, 10);
+    const hm = `${String(h).padStart(2, "0")}:${String(m).padStart(2, "0")}`;
+    if (uaeInputMs(`${day}T${hm}`) < now) {
+      ahead += named >= 0 ? 7 : 1;
+      day = uaeLocalIso(now + ahead * 864e5).slice(0, 10);
+    }
+    d.start = `${day}T${hm}`;
+  } else if (/\b(now|right now|asap)\b/.test(t)) {
+    d.start = uaeLocalIso(now + 5 * 6e4).slice(0, 16);
+  }
+  const len = /\b(\d{2,3})\s*(min|mins|minutes)\b/.exec(t);
+  if (len) d.minutes = Number(len[1]);
+  d.agenda = d.agenda ? `${d.agenda}
+${text}` : text;
+  return d;
+}
+async function draftMeeting(cfg, data, all, text, previous) {
+  const s = data.settings;
+  const clients = meetingClients(all).slice(0, 150);
+  const prev = cleanDraft(previous, data);
+  const staff = data.whatsappRoutes.filter((r) => r.enabled);
+  const provider = s.aiProvider === "gemini" && providerReady(cfg, "gemini") ? "gemini" : providerReady(cfg, "openai") ? "openai" : providerReady(cfg, "gemini") ? "gemini" : null;
+  let draft;
+  let message = "";
+  let usedAi = false;
+  if (provider) {
+    const now = Date.now();
+    const weekday = new Intl.DateTimeFormat("en-GB", { timeZone: "Asia/Dubai", weekday: "long" }).format(now);
+    const system = [
+      `You help staff of ${s.firmName} set up a Zoom meeting between a client and the firm's team.`,
+      `Read the staff member's request, even with spelling mistakes, and fill in the meeting details.`,
+      `Right now in the UAE it is ${weekday} ${uaeLocalIso(now).slice(0, 16)} (YYYY-MM-DDTHH:mm).`,
+      `Office hours are ${s.bookingStart} to ${s.bookingEnd} UAE time.`,
+      ``,
+      `EXISTING CLIENTS (id | name | phone | language | what they told us):`,
+      ...clients.map((c) => `${c.id} | ${c.clientName || "unnamed"} | ${c.clientPhone || "no phone"} | ${c.lang} | ${about(c)}`),
+      ``,
+      `TEAM (id | name | role | cases):`,
+      ...staff.map((r) => `${r.id} | ${r.staffName} | ${r.staffRole} | ${r.caseTypes}`),
+      ``,
+      previous ? `CURRENT DRAFT (keep every field the new request does not change):
+${JSON.stringify(prev)}` : "",
+      ``,
+      `Reply with ONLY a JSON object with these keys:`,
+      `convId: the id of the matching existing client, or "" for a new client. Only match when the name or number clearly refers to that client.`,
+      `clientName: the client's name.`,
+      `clientPhone: WhatsApp number with country code, digits only, or "".`,
+      `title: a short meeting title.`,
+      `agenda: what the meeting will cover, one point per line. Use only what staff said or what the client told us.`,
+      `notes: background about the client that the team should know, or "".`,
+      `start: UAE time as YYYY-MM-DDTHH:mm, or "" if no day or time was mentioned. "now" means 5 minutes from now. If only a day is given, use ${s.bookingStart}.`,
+      `minutes: length in minutes, ${prev.minutes} if not mentioned.`,
+      `staffId: the id of the team member staff named, or the best fit for the matter, or "".`,
+      `lang: "AR" or "EN", the client's language.`,
+      `message: one or two short sentences to the staff member saying what you prepared and asking for anything missing (client, time or agenda). This is only a draft: say "I've prepared" and never say the meeting was created, booked or scheduled. If several clients could match, list them and ask which one.`,
+      `Never invent a client, a phone number or facts about a case.`
+    ].join("\n");
+    try {
+      const model = provider === "gemini" ? s.geminiModel || "gemini-2.5-flash" : s.aiModel || "gpt-4o-mini";
+      const res = await callProvider(cfg, provider, model, [
+        { role: "system", content: system },
+        { role: "user", content: text }
+      ]);
+      const json = /\{[\s\S]*\}/.exec(res.reply)?.[0];
+      if (!json) throw new Error("The AI did not return meeting details.");
+      const parsed = JSON.parse(json);
+      const given = Object.fromEntries(Object.entries(parsed).filter(([, v]) => v !== null && v !== void 0));
+      draft = cleanDraft({ ...prev, ...given }, data);
+      message = str(parsed.message, 500);
+      usedAi = true;
+    } catch {
+      draft = cleanDraft(fallback(text, prev, clients), data);
+    }
+  } else {
+    draft = cleanDraft(fallback(text, prev, clients), data);
+  }
+  let client = clients.find((c) => c.id === draft.convId);
+  if (client && draft.clientPhone && client.clientPhone && draft.clientPhone !== client.clientPhone) client = void 0;
+  if (!client && draft.clientPhone) client = clients.find((c) => c.clientPhone === draft.clientPhone);
+  if (!client && !draft.clientName && !draft.clientPhone) client = findClient(text, clients);
+  draft.convId = client?.id ?? "";
+  if (client) {
+    draft.clientName = client.clientName || draft.clientName;
+    draft.clientPhone = client.clientPhone || draft.clientPhone;
+    if (!previous) draft.lang = client.lang;
+    if (!draft.notes) draft.notes = about(client);
+    if (!draft.staffId) draft.staffId = staff.find((r) => r.staffName === client.staffName)?.id ?? "";
+  }
+  if (!draft.staffId && staff.length === 1) draft.staffId = staff[0].id;
+  if (!draft.title && draft.clientName) draft.title = `Meeting with ${draft.clientName}`;
+  if (draft.start && uaeInputMs(draft.start) < Date.now() - 6e4) {
+    draft.start = "";
+    message = `${message} That time has already passed, so please pick a new one.`.trim();
+  }
+  if (!usedAi) {
+    const missing = [!draft.clientName && "the client", !draft.start && "the date and time"].filter(Boolean);
+    message = `I filled in what I could${provider ? " because the AI was unavailable" : ""}. ${missing.length ? `Please add ${missing.join(" and ")}.` : "Check the details below."}`;
+  }
+  return { draft, message: message || "Here is the meeting I prepared. Check the details and create it." };
 }
 
 // server/google.ts
@@ -3893,11 +4072,12 @@ async function checkHost(cfg) {
     throw e;
   }
 }
-async function createMeeting(cfg, topic, localStart, minutes, openRoom = false) {
+async function createMeeting(cfg, topic, localStart, minutes, openRoom = false, agenda = "") {
   const create = (aiSummary2) => zoomFetch(cfg, `/users/${encodeURIComponent(cfg.zoom.userId)}/meetings`, {
     method: "POST",
     body: JSON.stringify({
       topic: topic.slice(0, 190),
+      ...agenda ? { agenda: agenda.slice(0, 2e3) } : {},
       type: 2,
       start_time: localStart,
       timezone: "Asia/Dubai",
@@ -4835,8 +5015,8 @@ var DEFAULT_SETTINGS = {
   fallbackAr: "\u0634\u0643\u0631\u0627\u064B \u0644\u0633\u0624\u0627\u0644\u0643. \u062A\u0645\u062A \u0645\u0634\u0627\u0631\u0643\u062A\u0647 \u0645\u0639 \u0627\u0644\u0645\u062D\u0627\u0645\u064A \u0627\u0644\u0645\u062E\u062A\u0635\u060C \u0648\u0633\u064A\u062A\u0648\u0627\u0635\u0644 \u0645\u0639\u0643 \u0642\u0631\u064A\u0628\u0627\u064B.",
   escalationEn: "This matter needs your lawyer's personal attention. I have passed it on, and they will contact you shortly.",
   escalationAr: "\u0647\u0630\u0627 \u0627\u0644\u0645\u0648\u0636\u0648\u0639 \u064A\u062D\u062A\u0627\u062C \u0625\u0644\u0649 \u0645\u062A\u0627\u0628\u0639\u0629 \u0627\u0644\u0645\u062D\u0627\u0645\u064A \u0634\u062E\u0635\u064A\u0627\u064B. \u062A\u0645 \u062A\u062D\u0648\u064A\u0644\u0647 \u0625\u0644\u064A\u0647 \u0648\u0633\u064A\u062A\u0648\u0627\u0635\u0644 \u0645\u0639\u0643 \u0642\u0631\u064A\u0628\u0627\u064B.",
-  schedulingEn: "I would be happy to arrange a meeting with your lawyer. Which day and time would suit you?",
-  schedulingAr: "\u064A\u0633\u0639\u062F\u0646\u064A \u062A\u0631\u062A\u064A\u0628 \u0627\u062C\u062A\u0645\u0627\u0639 \u0645\u0639 \u0627\u0644\u0645\u062D\u0627\u0645\u064A. \u0645\u0627 \u0627\u0644\u064A\u0648\u0645 \u0648\u0627\u0644\u0648\u0642\u062A \u0627\u0644\u0645\u0646\u0627\u0633\u0628\u0627\u0646 \u0644\u0643\u061F",
+  schedulingEn: "I would be happy to arrange a meeting with our team. Which day and time would suit you?",
+  schedulingAr: "\u064A\u0633\u0639\u062F\u0646\u064A \u062A\u0631\u062A\u064A\u0628 \u0627\u062C\u062A\u0645\u0627\u0639 \u0645\u0639 \u0641\u0631\u064A\u0642\u0646\u0627. \u0645\u0627 \u0627\u0644\u064A\u0648\u0645 \u0648\u0627\u0644\u0648\u0642\u062A \u0627\u0644\u0645\u0646\u0627\u0633\u0628\u0627\u0646 \u0644\u0643\u061F",
   humanVersion: 3,
   aiEnabled: true,
   aiProvider: "openai",
@@ -4851,7 +5031,7 @@ var DEFAULT_SETTINGS = {
   autoReplyMode: "all",
   aiHandlesSensitive: true,
   autoBook: true,
-  zoomVoiceAgent: true,
+  zoomVoiceAgent: false,
   lawyerApproval: true,
   approvalWaitMin: 5,
   autoLearn: true,
@@ -5115,9 +5295,9 @@ function bestStaffRoute(message, data) {
     for (const t of msgTokens) {
       if (tokensMatchFuzzy(t, kwTokens)) hits += 1;
     }
-    const about = `${route.staffRole} ${route.profile ?? ""} ${(route.profileFiles ?? []).map((f) => f.text).join(" ")}`;
-    if (about.trim()) {
-      const profileTokens = new Set(conceptTokens(about, lex, false));
+    const about2 = `${route.staffRole} ${route.profile ?? ""} ${(route.profileFiles ?? []).map((f) => f.text).join(" ")}`;
+    if (about2.trim()) {
+      const profileTokens = new Set(conceptTokens(about2, lex, false));
       let profileHits = 0;
       for (const t of msgTokens) {
         if (t.length >= 4 && tokensMatchFuzzy(t, profileTokens)) profileHits += 1;
@@ -5266,14 +5446,16 @@ function askAssistant(message, data, isFirst) {
     };
   };
   if (best && best.score >= 0.75) return qaReply(best);
-  const wantsMeeting = q.has("#meeting") || q.has("#book") && q.has("#consultation");
+  const wantsMeeting = q.has("#meeting") || q.has("#book") && q.has("#consultation") || /\b(speak|talk|chat)\s+(to|with)\s+(someone|somebody|anyone|(a|an|the|your|one of your)\s+(team|lawyer|advocate|consultant|member|person|staff))/i.test(message) || /(أتحدث|اتحدث|أتكلم|اتكلم|أكلم|اكلم)\s+(مع|إلى|الى)?\s*(أحد|احد|شخص|فريق|الفريق|محامي|المحامي)/.test(message);
   if (wantsMeeting) {
     return {
       ...common,
       kind: "scheduling",
       confidence: 0.9,
       reason: `Meeting request detected \u2014 assigned to ${routedStaff?.staffName ?? "scheduling coordinator"}`,
-      reply: wrap(lang === "AR" ? s.schedulingAr : s.schedulingEn)
+      reply: wrap(
+        lang === "AR" ? /فريق/.test(s.schedulingAr) ? s.schedulingAr : DEFAULT_SETTINGS.schedulingAr : /\bteam\b/i.test(s.schedulingEn) ? s.schedulingEn : DEFAULT_SETTINGS.schedulingEn
+      )
     };
   }
   if (best && best.score >= 0.45) return qaReply(best);
@@ -5391,6 +5573,7 @@ ${doc.text.slice(0, 6e3)}`).join("\n\n");
     `Then reply: "${s.escalationEn}"`,
     ``,
     `MEETINGS & AUTO-SCHEDULING`,
+    `- Every meeting or call is with the firm's own people. Describe it to the client as a meeting with "our team" and never say that you or an AI will attend it.`,
     `- If the client asks for a meeting or call, reply along these lines: "${s.schedulingEn}"`,
     `- Offer only times that are free in the lawyer's calendar, then create the Zoom meeting and send the link.`,
     ``,
@@ -5535,7 +5718,7 @@ var RelevanceSync = class {
 };
 
 // server/relevanceInbox.ts
-var str = (v) => typeof v === "string" ? v : "";
+var str2 = (v) => typeof v === "string" ? v : "";
 var obj = (v) => v && typeof v === "object" ? v : {};
 async function call(cfg, path, init) {
   const url = new URL(`${relevanceBaseUrl(cfg.relevanceRegion)}${path}`);
@@ -5547,7 +5730,7 @@ async function call(cfg, path, init) {
     signal: AbortSignal.timeout(25e3)
   });
   const j = await r.json().catch(() => ({}));
-  if (!r.ok) throw new Error(`Relevance AI ${path}: ${str(j.message) || str(j.error) || r.status}`);
+  if (!r.ok) throw new Error(`Relevance AI ${path}: ${str2(j.message) || str2(j.error) || r.status}`);
   return j;
 }
 async function listConversations(cfg, agentId) {
@@ -5585,20 +5768,20 @@ async function listConversations(cfg, agentId) {
     const r = obj(row);
     const meta = obj(r.metadata);
     const conv = obj(meta.conversation);
-    const updatedAt = str(r.update_datetime) || str(meta.update_datetime) || str(meta.update_date) || str(meta.update_date_) || str(meta.insert_datetime) || str(meta.insert_date_);
+    const updatedAt = str2(r.update_datetime) || str2(meta.update_datetime) || str2(meta.update_date) || str2(meta.update_date_) || str2(meta.insert_datetime) || str2(meta.insert_date_);
     return {
-      id: str(r.knowledge_set) || str(r.conversation_id) || str(conv.id),
+      id: str2(r.knowledge_set) || str2(r.conversation_id) || str2(conv.id),
       updatedAt,
-      version: [updatedAt, str(conv.state), String(conv.active_execution_time_ms ?? "")].join("|"),
-      title: str(conv.title) || str(meta.title) || str(r.title)
+      version: [updatedAt, str2(conv.state), String(conv.active_execution_time_ms ?? "")].join("|"),
+      title: str2(conv.title) || str2(meta.title) || str2(r.title)
     };
   }).filter((c) => c.id);
 }
 function textOf(m) {
   const c = m.content;
   if (typeof c === "string") return c;
-  if (Array.isArray(c)) return c.map((p) => typeof p === "string" ? p : str(obj(p).text)).join("\n");
-  return str(obj(c).text) || str(m.text) || str(m.message);
+  if (Array.isArray(c)) return c.map((p) => typeof p === "string" ? p : str2(obj(p).text)).join("\n");
+  return str2(obj(c).text) || str2(m.text) || str2(m.message);
 }
 async function listMessages(cfg, convId) {
   const j = await call(cfg, "/knowledge/list", {
@@ -5611,12 +5794,12 @@ async function listMessages(cfg, convId) {
     const data = obj(r.data);
     const m = obj(data.message);
     return {
-      id: str(r.document_id) || str(r._id) || `${convId}-${i}`,
-      role: str(m.role),
+      id: str2(r.document_id) || str2(r._id) || `${convId}-${i}`,
+      role: str2(m.role),
       text: textOf(m).trim(),
-      at: str(r.insert_date_) || str(data.insert_date_) || str(m.created_at),
-      tool: str(obj(m.action_details).name) || str(m.tool_name) || str(obj(m.action).name),
-      error: str(m.role).endsWith("error") ? str(obj(m.llm_explanation).title) || str(obj(Array.isArray(m.errors) ? m.errors[0] : m.errors).body).slice(0, 160) || "Unknown error" : ""
+      at: str2(r.insert_date_) || str2(data.insert_date_) || str2(m.created_at),
+      tool: str2(obj(m.action_details).name) || str2(m.tool_name) || str2(obj(m.action).name),
+      error: str2(m.role).endsWith("error") ? str2(obj(m.llm_explanation).title) || str2(obj(Array.isArray(m.errors) ? m.errors[0] : m.errors).body).slice(0, 160) || "Unknown error" : ""
     };
   }).reverse();
 }
@@ -6007,8 +6190,8 @@ function buildAiPrompt(data, ctx, style, opts = {}) {
   const knowledgeDocs = ctx.chunks.map((c) => `[${c.doc.title}]
 ${c.text}`).join("\n\n");
   const routes = (data.whatsappRoutes ?? []).filter((r) => r.enabled).map((r) => {
-    const about = [r.profile, ...(r.profileFiles ?? []).map((f) => f.text)].filter(Boolean).join(" ").replace(/\s+/g, " ").slice(0, 500);
-    return `- ${r.staffName}, ${r.staffRole}. Cases: ${r.caseTypes}.${about ? ` About them: ${about}` : ""}`;
+    const about2 = [r.profile, ...(r.profileFiles ?? []).map((f) => f.text)].filter(Boolean).join(" ").replace(/\s+/g, " ").slice(0, 500);
+    return `- ${r.staffName}, ${r.staffRole}. Cases: ${r.caseTypes}.${about2 ? ` About them: ${about2}` : ""}`;
   }).join("\n");
   return [
     `You are ${s.assistantName}, the professional client assistant of ${s.firmName}, a law firm in the UAE. You reply to clients on WhatsApp on behalf of the firm.`,
@@ -6019,7 +6202,7 @@ ${c.text}`).join("\n\n");
     `- On the very first line of your output, write [[INTENT: <short clean summary of what the client is asking>]] and then on a new line write your natural human reply.`,
     ``,
     `STAFF AND WHO SHOULD TAKE THE CASE`,
-    `- Use the staff list below. When the client describes a matter, the right person is the one whose designation, case types and uploaded details fit it best. If they ask who will handle it, name that person and their designation. Do not invent experience that is not written below.`,
+    `- Use the staff list below. When the client describes a matter, the right person is the one whose designation, case types and uploaded details fit it best. Use this list only to understand who fits the matter. To the client, refer to them as "our team" (Arabic: "\u0641\u0631\u064A\u0642\u0646\u0627") and do not give staff names.`,
     `- Each case/topic routes ONLY to that one staff member:`,
     routes || "(default reception routing)",
     ``,
@@ -6041,8 +6224,9 @@ ${c.text}`).join("\n\n");
     `- First, carefully research the APPROVED KNOWLEDGE (Q&As and uploaded PDF/Word/Excel documents) below to answer the client's question.`,
     `- If the client greets you or makes small talk ("Hi", "How are you", "Are you there"), answer it simply and warmly like a person would, then ask one open question such as how you can help. Do not list services.`,
     `- If the client asks a question covered in the Q&As or documents, synthesize the exact facts into a natural, human reply.`,
-    `- If the client asks for a meeting or consultation, warmly offer to check the lawyer's calendar and ask which day and time work best for them.`,
-    opts.offerCallWith ? `- Whenever the client needs the lawyer personally (advice on their own case, chances of winning, what they should do, a complicated or urgent matter), end your reply by offering a call with ${opts.offerCallWith} (use exactly this name, not anyone from the routing list), in the client's language, for example: "If you like, I can set up a Zoom call with ${opts.offerCallWith} right now so you can talk it through. Would that help?" (Arabic: "\u0625\u0630\u0627 \u0623\u062D\u0628\u0628\u062A\u060C \u0623\u0633\u062A\u0637\u064A\u0639 \u062A\u0631\u062A\u064A\u0628 \u0645\u0643\u0627\u0644\u0645\u0629 Zoom \u0645\u0639 ${opts.offerCallWith} \u0627\u0644\u0622\u0646. \u0647\u0644 \u064A\u0646\u0627\u0633\u0628\u0643 \u0630\u0644\u0643\u061F"). Keep the words "Zoom call" and "right now" (or "\u0645\u0643\u0627\u0644\u0645\u0629 Zoom" and "\u0627\u0644\u0622\u0646").` : "",
+    `- Every meeting, call or consultation is between the client and the firm's own people. Always describe it as a meeting with "our team" (Arabic: "\u0641\u0631\u064A\u0642\u0646\u0627"). Never say or imply that you, an AI or an assistant will attend or host it. If asked who will be there, say a member of our team will meet them.`,
+    `- If the client asks for a meeting or consultation, warmly offer to arrange one with our team and ask which day and time work best for them.`,
+    opts.offerCall ? `- Whenever the client needs a lawyer personally (advice on their own case, chances of winning, what they should do, a complicated or urgent matter), end your reply by offering a call with our team, in the client's language, for example: "If you like, I can set up a Zoom call with our team right now so you can talk it through. Would that help?" (Arabic: "\u0625\u0630\u0627 \u0623\u062D\u0628\u0628\u062A\u060C \u0623\u0633\u062A\u0637\u064A\u0639 \u062A\u0631\u062A\u064A\u0628 \u0645\u0643\u0627\u0644\u0645\u0629 Zoom \u0645\u0639 \u0641\u0631\u064A\u0642\u0646\u0627 \u0627\u0644\u0622\u0646. \u0647\u0644 \u064A\u0646\u0627\u0633\u0628\u0643 \u0630\u0644\u0643\u061F"). Keep the words "Zoom call" and "right now" (or "\u0645\u0643\u0627\u0644\u0645\u0629 Zoom" and "\u0627\u0644\u0622\u0646").` : "",
     ...opts.allowSensitive ? [
       `- Sensitive topics (listed below) are allowed: answer them yourself carefully and helpfully using only general information and the approved knowledge. Never guarantee an outcome, never state a deadline or fee that is not in the knowledge, and end by saying their lawyer has been informed and will follow up personally:`
     ] : [`- If the client asks about any of these sensitive lawyer-only topics, reply with: [[ESCALATE]]`],
@@ -6157,6 +6341,7 @@ function acceptsMeetingOffer(conv, text) {
   const last = [...conv.messages].reverse().find((m) => m.from === "ai" || m.from === "staff");
   if (!last || !/[?؟]/.test(last.text)) return false;
   if (!/book|meeting|zoom|consultation|appointment|call|موعد|اجتماع|استشارة|مكالمة/i.test(last.text)) return false;
+  if (/day and time|preferred (day|time)|what time|اليوم والوقت|الوقت المناسب/i.test(last.text) && mentionsDayOrTime(text)) return true;
   return /^(yes|yeah|yep|yup|sure|ok|okay|please|yes please|sounds good|go ahead|why not|let'?s do it|نعم|ايوه|أيوه|اكيد|أكيد|تمام|ماشي|اوكي|موافق)(?=$|[\s.!,])/i.test(
     text.trim()
   );
@@ -6165,7 +6350,13 @@ function acceptsCallNow(conv, text) {
   const last = [...conv.messages].reverse().find((m) => m.from === "ai" || m.from === "staff");
   return !!last && /right now|الآن/.test(last.text) && acceptsMeetingOffer(conv, text);
 }
-var CHATTER = /\b(hi+|hello|hey|salam|dear|sir|madam|please|pls|plz|can|could|would|we|i|me|my|you|u|have|want|need|like|a|an|the|to|for|book|booking|set|up|arrange|meeting|meet|zoom|call|video|now|right|asap|today|immediately|in|on|with|lawyer|advocate|consultation|appointment|yes|yeah|ok|okay|sure|is|it|possible|talk|speak|let'?s|let|us|do|link|send|join|again|there|hai)\b|مرحبا|السلام عليكم|اجتماع|موعد|الآن|الان|حالا|زوم|مكالمة|ممكن|أريد|اريد|نعم|محامي|استشارة|لو سمحت|من فضلك/gi;
+function asksWhoAttends(text) {
+  const t = text.toLowerCase();
+  const meeting = /\b(m(ee|e|ea)t(i?n?g)?|call|zoom|appointment|consultation|attend|join)\b|اجتماع|مكالمة|موعد|زوم/.test(t);
+  if (!meeting) return false;
+  return /^(?:\W*\w+\W+){0,3}(who|whom)\s+(will|would|am|is|are|do|does|joins|attends|going|can)\b/.test(t) || /\b(who|whom)\s+(will|would|is|am)\s+(be|attend|join|i|we)\b/.test(t) || /\b(meet|meeting|speak|talk|call|zoom)\b.*\bwith (who|whom)\b/.test(t) || /\b(is|are|will|am|do|does)\b.*\b(ai|a\.i|bot|robot|human|real (person|people|lawyer))\b/.test(t) || /\b(ai|bot|robot)\b.*\bor\b/.test(t) || /(من|مين) (سيكون|سيحضر|بيكون|راح يكون|معي|معاي)|مع (من|مين)|ذكاء اصطناعي|روبوت/.test(t);
+}
+var CHATTER = /\b(hi+|hello|hey|salam|dear|sir|madam|please|pls|plz|can|could|would|we|i|me|my|you|u|your|our|have|want|need|like|a|an|the|to|for|book|booking|set|up|arrange|meeting|meet|zoom|call|video|now|right|asap|today|immediately|in|on|with|lawyer|advocate|team|someone|consultation|appointment|yes|yeah|ok|okay|sure|is|it|possible|talk|speak|let'?s|let|us|do|link|send|join|again|there|hai)\b|مرحبا|السلام عليكم|اجتماع|موعد|الآن|الان|حالا|زوم|مكالمة|ممكن|أريد|اريد|نعم|محامي|فريق|فريقكم|استشارة|لو سمحت|من فضلك/gi;
 function aboutTheCase(text) {
   const rest = text.replace(CHATTER, " ").replace(/[^\p{L}\p{N}]+/gu, " ").trim();
   return rest.split(/\s+/).filter((w) => w.length > 1).length >= 3;
@@ -6350,14 +6541,15 @@ var Autopilot = class {
   /** Tells the responsible staff member, by WhatsApp, that a chat needs them. */
   async tellStaff(conv, data, summary2) {
     const cfg = this.getCfg();
-    const who = conv.clientName ? `${conv.clientName} (+${conv.clientPhone})` : `+${conv.clientPhone}`;
+    const who = !conv.clientPhone ? conv.clientName : conv.clientName ? `${conv.clientName} (+${conv.clientPhone})` : `+${conv.clientPhone}`;
     if (!data.settings.notifyStaff) return;
+    const lineId = conv.lineId === MEETING_LINE ? GREEN_LINE : conv.lineId;
     if (conv.test) {
       this.push(conv, { from: "system", text: `Test chat: ${conv.staffName} would be notified. ${summary2}` });
       return;
     }
     const staffPhone = conv.staffPhone || data.whatsappRoutes.find((r) => r.enabled && r.label === conv.lineLabel)?.staffPhone;
-    if (!staffPhone || !lineReady(cfg, conv.lineId)) {
+    if (!staffPhone || !lineReady(cfg, lineId)) {
       this.push(conv, {
         from: "system",
         text: `${conv.staffName} could not be notified: ${!staffPhone ? "no staff WhatsApp number on this line" : "WhatsApp is not connected"}. ${summary2}`
@@ -6365,7 +6557,7 @@ var Autopilot = class {
       return;
     }
     try {
-      await notifyStaff(cfg, conv.lineId, staffPhone, who, summary2);
+      await notifyStaff(cfg, lineId, staffPhone, who, summary2);
       this.push(conv, { from: "system", text: `${conv.staffName} notified on WhatsApp. ${summary2}` });
     } catch (e) {
       this.push(conv, { from: "system", text: `Could not notify ${conv.staffName}: ${e.message}` });
@@ -6478,6 +6670,16 @@ ${list}`).catch(() => void 0);
       if (!media) await this.tellStaff(conv, data, `${who} sent a ${type} (attachment or voice note).`);
       return;
     }
+    if (asksWhoAttends(text)) {
+      const booked = Boolean(conv.approval || activeMeeting(conv) || conv.pendingSlots?.length || conv.awaitingDetails);
+      await this.reply(
+        conv,
+        lang === "AR" ? `\u0633\u064A\u0643\u0648\u0646 \u0627\u0644\u0627\u062C\u062A\u0645\u0627\u0639 \u0645\u0639 \u0623\u062D\u062F \u0623\u0639\u0636\u0627\u0621 \u0641\u0631\u064A\u0642\u0646\u0627 \u0641\u064A ${s.firmName}.${booked ? "" : " \u0647\u0644 \u062A\u062D\u0628 \u0623\u0646 \u0623\u0631\u062A\u0628 \u0644\u0643 \u0627\u062C\u062A\u0645\u0627\u0639\u0627\u064B \u0645\u0639 \u0641\u0631\u064A\u0642\u0646\u0627\u061F"}` : `Your meeting will be with a member of our team at ${s.firmName}.${booked ? "" : " Would you like me to arrange a meeting with our team?"}`,
+        "scheduling",
+        data
+      );
+      return;
+    }
     if (conv.awaitingDetails) {
       const asked = conv.awaitingDetails;
       conv.awaitingDetails = void 0;
@@ -6501,7 +6703,7 @@ ${list}`).catch(() => void 0);
       }
       if (fresh && asksForNow(text) && await this.bookNow(conv, data)) return;
       if (fresh && mentionsDayOrTime(text)) {
-        const list = offerText(conv.pendingSlots, conv.staffName, lang);
+        const list = offerText(conv.pendingSlots, lang);
         await this.reply(
           conv,
           lang === "AR" ? `\u0644\u0627 \u0623\u0633\u062A\u0637\u064A\u0639 \u062A\u0623\u0643\u064A\u062F \u0647\u0630\u0627 \u0627\u0644\u0648\u0642\u062A \u062A\u0644\u0642\u0627\u0626\u064A\u0627\u064B\u060C \u0648\u0633\u064A\u062A\u0648\u0627\u0635\u0644 \u0645\u0639\u0643 \u0641\u0631\u064A\u0642\u0646\u0627 \u0628\u062E\u0635\u0648\u0635\u0647.
@@ -6528,7 +6730,7 @@ ${list}`,
     const askAi = () => askAssistantAi(text, history, data, isFirst, local, {
       caller: this.caller(),
       allowSensitive: s.aiHandlesSensitive,
-      offerCallWith: this.canOfferCall(conv, data) ? conv.staffName : void 0
+      offerCall: this.canOfferCall(conv, data)
     });
     if (local.kind === "greeting" && !aiReady) {
       await this.reply(conv, local.reply, "greeting", data);
@@ -6567,7 +6769,7 @@ ${list}`,
       await this.tellStaff(conv, data, `Needs a lawyer: "${text.slice(0, 200)}"`);
       return;
     }
-    const wantsMeeting = local.kind === "scheduling" || local.kind === "qa" && concepts.has("#meeting") || acceptsMeetingOffer(conv, text);
+    const wantsMeeting = local.kind === "scheduling" || local.kind === "qa" && (concepts.has("#meeting") || concepts.has("#book") && concepts.has("#consultation") && !/^\s*(how|where|what|كيف|أين|اين)(\s|$)/i.test(text)) || acceptsMeetingOffer(conv, text);
     if (wantsMeeting) {
       if (await this.alreadyArranged(conv, data)) return;
       const instant = asksForNow(text) || acceptsCallNow(conv, text);
@@ -6576,7 +6778,7 @@ ${list}`,
         const first = conv.clientName.split(/\s+/)[0];
         await this.reply(
           conv,
-          lang === "AR" ? "\u0628\u0643\u0644 \u0633\u0631\u0648\u0631. \u062D\u062A\u0649 \u0623\u0648\u0635\u0644\u0643 \u0628\u0627\u0644\u0645\u062D\u0627\u0645\u064A \u0627\u0644\u0645\u0646\u0627\u0633\u0628\u060C \u0645\u0645\u0643\u0646 \u062A\u062E\u0628\u0631\u0646\u064A \u0628\u0627\u062E\u062A\u0635\u0627\u0631 \u0639\u0646 \u0645\u0648\u0636\u0648\u0639\u0643\u061F" : `Of course${first ? `, ${first}` : ""}. So I can get the right lawyer for you, could you tell me briefly what it's about?`,
+          lang === "AR" ? "\u0628\u0643\u0644 \u0633\u0631\u0648\u0631. \u0633\u0623\u0631\u062A\u0628 \u0644\u0643 \u0627\u062C\u062A\u0645\u0627\u0639\u0627\u064B \u0645\u0639 \u0641\u0631\u064A\u0642\u0646\u0627. \u0645\u0645\u0643\u0646 \u062A\u062E\u0628\u0631\u0646\u064A \u0628\u0627\u062E\u062A\u0635\u0627\u0631 \u0639\u0646 \u0645\u0648\u0636\u0648\u0639\u0643 \u062D\u062A\u0649 \u0646\u062C\u0647\u0632 \u0627\u0644\u0641\u0631\u064A\u0642 \u0627\u0644\u0645\u0646\u0627\u0633\u0628\u061F" : `Of course${first ? `, ${first}` : ""}. I'll arrange a meeting with our team. Could you tell me briefly what it's about, so the right people are ready for you?`,
           "scheduling",
           data,
           "Asked for the case details"
@@ -6639,9 +6841,9 @@ ${list}`,
     if (!this.canOfferCall(conv, data) || /zoom/i.test(reply)) return reply;
     return conv.lang === "AR" ? `${reply}
 
-\u0625\u0630\u0627 \u0623\u062D\u0628\u0628\u062A\u060C \u0623\u0633\u062A\u0637\u064A\u0639 \u062A\u0631\u062A\u064A\u0628 \u0645\u0643\u0627\u0644\u0645\u0629 Zoom \u0645\u0639 ${conv.staffName} \u0627\u0644\u0622\u0646 \u0644\u062A\u0646\u0627\u0642\u0634 \u0627\u0644\u0645\u0648\u0636\u0648\u0639 \u0645\u0628\u0627\u0634\u0631\u0629. \u0647\u0644 \u064A\u0646\u0627\u0633\u0628\u0643 \u0630\u0644\u0643\u061F` : `${reply}
+\u0625\u0630\u0627 \u0623\u062D\u0628\u0628\u062A\u060C \u0623\u0633\u062A\u0637\u064A\u0639 \u062A\u0631\u062A\u064A\u0628 \u0645\u0643\u0627\u0644\u0645\u0629 Zoom \u0645\u0639 \u0641\u0631\u064A\u0642\u0646\u0627 \u0627\u0644\u0622\u0646 \u0644\u062A\u0646\u0627\u0642\u0634 \u0627\u0644\u0645\u0648\u0636\u0648\u0639 \u0645\u0628\u0627\u0634\u0631\u0629. \u0647\u0644 \u064A\u0646\u0627\u0633\u0628\u0643 \u0630\u0644\u0643\u061F` : `${reply}
 
-If you like, I can set up a Zoom call with ${conv.staffName} right now so you can talk it through. Would that help?`;
+If you like, I can set up a Zoom call with our team right now so you can talk it through. Would that help?`;
   }
   canOfferCall(conv, data) {
     return data.settings.autoBook && (conv.test || zoomReady(this.getCfg())) && !conv.approval && !activeMeeting(conv);
@@ -6667,7 +6869,7 @@ If you like, I can set up a Zoom call with ${conv.staffName} right now so you ca
     if (conv.approval) {
       await this.reply(
         conv,
-        ar ? `\u0645\u0627 \u0632\u0644\u062A \u0628\u0627\u0646\u062A\u0638\u0627\u0631 \u062A\u0623\u0643\u064A\u062F ${conv.staffName}. \u0633\u0623\u0631\u0633\u0644 \u0644\u0643 \u0631\u0627\u0628\u0637 Zoom \u0647\u0646\u0627 \u062E\u0644\u0627\u0644 \u062F\u0642\u0627\u0626\u0642 \u0642\u0644\u064A\u0644\u0629.` : `I'm just waiting for ${conv.staffName} to confirm. I'll send the Zoom link here in a few minutes.`,
+        ar ? "\u0645\u0627 \u0632\u0644\u062A \u0628\u0627\u0646\u062A\u0638\u0627\u0631 \u062A\u0623\u0643\u064A\u062F \u0641\u0631\u064A\u0642\u0646\u0627. \u0633\u0623\u0631\u0633\u0644 \u0644\u0643 \u0631\u0627\u0628\u0637 Zoom \u0647\u0646\u0627 \u062E\u0644\u0627\u0644 \u062F\u0642\u0627\u0626\u0642 \u0642\u0644\u064A\u0644\u0629." : "I'm just waiting for our team to confirm. I'll send the Zoom link here in a few minutes.",
         "scheduling",
         data
       );
@@ -6678,10 +6880,10 @@ If you like, I can set up a Zoom call with ${conv.staffName} right now so you ca
     const when = conv.meetingStartsAt ? slotLabel(Date.parse(conv.meetingStartsAt), conv.lang) : "";
     await this.reply(
       conv,
-      ar ? started ? `\u0627\u062C\u062A\u0645\u0627\u0639 Zoom \u062C\u0627\u0647\u0632\u060C \u064A\u0645\u0643\u0646\u0643 \u0627\u0644\u0627\u0646\u0636\u0645\u0627\u0645 \u0627\u0644\u0622\u0646:
-${conv.zoomJoinUrl}` : `\u0627\u062C\u062A\u0645\u0627\u0639\u0643 \u0639\u0644\u0649 Zoom \u0645\u062D\u062C\u0648\u0632 ${when}:
-${conv.zoomJoinUrl}` : started ? `Your Zoom call is ready, you can join now:
-${conv.zoomJoinUrl}` : `Your Zoom call is booked for ${when}:
+      ar ? started ? `\u0627\u062C\u062A\u0645\u0627\u0639 Zoom \u0645\u0639 \u0641\u0631\u064A\u0642\u0646\u0627 \u062C\u0627\u0647\u0632\u060C \u064A\u0645\u0643\u0646\u0643 \u0627\u0644\u0627\u0646\u0636\u0645\u0627\u0645 \u0627\u0644\u0622\u0646:
+${conv.zoomJoinUrl}` : `\u0627\u062C\u062A\u0645\u0627\u0639\u0643 \u0645\u0639 \u0641\u0631\u064A\u0642\u0646\u0627 \u0639\u0644\u0649 Zoom \u0645\u062D\u062C\u0648\u0632 ${when}:
+${conv.zoomJoinUrl}` : started ? `Your Zoom call with our team is ready, you can join now:
+${conv.zoomJoinUrl}` : `Your Zoom call with our team is booked for ${when}:
 ${conv.zoomJoinUrl}`,
       "scheduling",
       data,
@@ -6709,7 +6911,7 @@ ${conv.zoomJoinUrl}`,
       if (!slots.length) {
         await this.reply(
           conv,
-          lang === "AR" ? `\u0644\u0627 \u062A\u0648\u062C\u062F \u0645\u0648\u0627\u0639\u064A\u062F \u0645\u062A\u0627\u062D\u0629 \u062E\u0644\u0627\u0644 \u0627\u0644\u0623\u064A\u0627\u0645 \u0627\u0644\u0642\u0627\u062F\u0645\u0629 \u0641\u064A \u062A\u0642\u0648\u064A\u0645 ${conv.staffName}. \u0633\u064A\u062A\u0648\u0627\u0635\u0644 \u0645\u0639\u0643 \u0641\u0631\u064A\u0642\u0646\u0627 \u0644\u062A\u062D\u062F\u064A\u062F \u0645\u0648\u0639\u062F \u0645\u0646\u0627\u0633\u0628.` : `${conv.staffName}'s calendar is fully booked for the coming days. Our team will contact you to arrange a suitable time.`,
+          lang === "AR" ? "\u0644\u0627 \u062A\u0648\u062C\u062F \u0645\u0648\u0627\u0639\u064A\u062F \u0645\u062A\u0627\u062D\u0629 \u0645\u0639 \u0641\u0631\u064A\u0642\u0646\u0627 \u062E\u0644\u0627\u0644 \u0627\u0644\u0623\u064A\u0627\u0645 \u0627\u0644\u0642\u0627\u062F\u0645\u0629. \u0633\u064A\u062A\u0648\u0627\u0635\u0644 \u0645\u0639\u0643 \u0641\u0631\u064A\u0642\u0646\u0627 \u0644\u062A\u062D\u062F\u064A\u062F \u0645\u0648\u0639\u062F \u0645\u0646\u0627\u0633\u0628." : "Our team is fully booked for the coming days. They will contact you to arrange a suitable time.",
           "scheduling",
           data
         );
@@ -6721,7 +6923,7 @@ ${conv.zoomJoinUrl}`,
       conv.pendingSince = (/* @__PURE__ */ new Date()).toISOString();
       await this.reply(
         conv,
-        offerText(slots, conv.staffName, lang),
+        offerText(slots, lang),
         "scheduling",
         data,
         useCalendar ? "Times offered from the calendar" : "Times offered from working hours (no calendar connected)"
@@ -6733,24 +6935,17 @@ ${conv.zoomJoinUrl}`,
       await this.tellStaff(conv, data, `Meeting requested, automatic booking failed (${e.message}).`);
     }
   }
-  /**
-   * "Can we meet now?": books a Zoom call starting in about two minutes. Outside working hours this only happens
-   * when the AI receptionist can join, so the client is never left alone in an empty call.
-   */
+  /** "Can we meet now?": books a Zoom call with the team starting in about two minutes, during working hours only. */
   async bookNow(conv, data) {
     const cfg = this.getCfg();
     const s = data.settings;
     if (!s.autoBook || !(conv.test || zoomReady(cfg))) return false;
     const { slot, inHours } = instantSlot(s, conv.lang);
-    const receptionist = s.zoomVoiceAgent && recallReady(cfg);
-    if (!inHours && !receptionist) return false;
-    await this.requestCall(conv, data, slot, { instant: true, afterHours: !inHours });
+    if (!inHours) return false;
+    await this.requestCall(conv, data, slot, { instant: true, afterHours: false });
     return true;
   }
-  /**
-   * Asks the lawyer on WhatsApp to accept the call before the Zoom link is created. With no answer in time (or a
-   * "no"), the AI receptionist takes the call instead; see resolveApproval.
-   */
+  /** Asks the lawyer on WhatsApp to accept the call before the Zoom link is created; see resolveApproval. */
   async requestCall(conv, data, slot, opts) {
     const s = data.settings;
     if (!s.lawyerApproval) {
@@ -6782,7 +6977,7 @@ ${conv.zoomJoinUrl}`,
     const first = conv.clientName.split(/\s+/)[0];
     await this.reply(
       conv,
-      conv.lang === "AR" ? `\u0634\u0643\u0631\u0627\u064B${first ? ` ${first}` : ""}. \u0623\u0631\u0633\u0644\u062A \u0627\u0644\u062A\u0641\u0627\u0635\u064A\u0644 \u0625\u0644\u0649 ${conv.staffName} \u0648\u0637\u0644\u0628\u062A \u062A\u0623\u0643\u064A\u062F \u0627\u0644\u0645\u0643\u0627\u0644\u0645\u0629${opts.instant ? "" : ` (${slot.label})`}. \u0633\u0623\u0631\u0633\u0644 \u0644\u0643 \u0631\u0627\u0628\u0637 Zoom \u0647\u0646\u0627 \u062E\u0644\u0627\u0644 ${wait} \u062F\u0642\u0627\u0626\u0642.` : `Thanks${first ? ` ${first}` : ""}. I've passed your details to ${conv.staffName} and asked them to confirm the call${opts.instant ? "" : ` for ${slot.label}`}. I'll send you the Zoom link here within ${wait} minutes.`,
+      conv.lang === "AR" ? `\u0634\u0643\u0631\u0627\u064B${first ? ` ${first}` : ""}. \u0623\u0631\u0633\u0644\u062A \u0627\u0644\u062A\u0641\u0627\u0635\u064A\u0644 \u0625\u0644\u0649 \u0641\u0631\u064A\u0642\u0646\u0627 \u0648\u0637\u0644\u0628\u062A \u062A\u0623\u0643\u064A\u062F \u0627\u0644\u0645\u0643\u0627\u0644\u0645\u0629${opts.instant ? "" : ` (${slot.label})`}. \u0633\u0623\u0631\u0633\u0644 \u0644\u0643 \u0631\u0627\u0628\u0637 Zoom \u0647\u0646\u0627 \u062E\u0644\u0627\u0644 ${wait} \u062F\u0642\u0627\u0626\u0642.` : `Thanks${first ? ` ${first}` : ""}. I've passed your details to our team and asked them to confirm the call${opts.instant ? "" : ` for ${slot.label}`}. I'll send you the Zoom link here within ${wait} minutes.`,
       "scheduling",
       data,
       `Waiting for ${conv.staffName} to accept (request ${code})`
@@ -6792,11 +6987,11 @@ ${conv.zoomJoinUrl}`,
     if (details) lines.push(`Case: ${details.slice(0, 500)}`);
     lines.push(
       "",
-      `Reply YES ${code} to take the call, or NO ${code} if you can't. With no reply in ${wait} minutes, the AI receptionist takes the call and you get the summary.`
+      `Reply YES ${code} to take the call, or NO ${code} if you can't. With no reply in ${wait} minutes, the client is told the team will contact them.`
     );
     await this.tellStaff(conv, data, lines.join("\n"));
   }
-  /** The lawyer accepted or declined the call, or did not answer in time. Creates the Zoom meeting either way. */
+  /** The lawyer accepted or declined the call, or did not answer in time. Only an accepted call gets a Zoom meeting. */
   async resolveApproval(convId, decision, via) {
     return this.withLock(convId, async () => {
       const cfg = this.getCfg();
@@ -6810,34 +7005,31 @@ ${conv.zoomJoinUrl}`,
       const away = decision !== "approve";
       this.push(conv, {
         from: "system",
-        text: decision === "approve" ? `${conv.staffName} accepted the Zoom call ${via}.` : decision === "decline" ? `${conv.staffName} declined the Zoom call ${via}. The AI receptionist takes the call instead.` : `${conv.staffName} did not answer within ${data.settings.approvalWaitMin} minutes. The AI receptionist takes the call instead.`
+        text: decision === "approve" ? `${conv.staffName} accepted the Zoom call ${via}.` : decision === "decline" ? `${conv.staffName} declined the Zoom call ${via}.` : `${conv.staffName} did not answer within ${data.settings.approvalWaitMin} minutes.`
       });
-      let { slot, instant, afterHours } = req;
+      let { slot, instant } = req;
       if (Date.parse(slot.start) < Date.now() + 6e4) {
-        const now = instantSlot(data.settings, conv.lang);
-        slot = now.slot;
+        slot = instantSlot(data.settings, conv.lang).slot;
         instant = true;
-        afterHours = !now.inHours;
       }
-      if (!away) afterHours = false;
-      if (away && !conv.test && !recallReady(cfg)) {
+      if (away) {
         await this.reply(
           conv,
-          conv.lang === "AR" ? `${conv.staffName} \u063A\u064A\u0631 \u0645\u062A\u0627\u062D \u0644\u0645\u0643\u0627\u0644\u0645\u0629 \u0627\u0644\u0622\u0646. \u0644\u062F\u064A\u0647 \u062A\u0641\u0627\u0635\u064A\u0644 \u0645\u0648\u0636\u0648\u0639\u0643 \u0648\u0633\u064A\u062A\u0648\u0627\u0635\u0644 \u0645\u0639\u0643 \u0647\u0646\u0627 \u0642\u0631\u064A\u0628\u0627\u064B \u0644\u062A\u0631\u062A\u064A\u0628 \u0645\u0648\u0639\u062F \u0645\u0646\u0627\u0633\u0628.` : `${conv.staffName} isn't available for a call right now. They have your details and will contact you here shortly to arrange a time.`,
+          conv.lang === "AR" ? "\u0641\u0631\u064A\u0642\u0646\u0627 \u063A\u064A\u0631 \u0645\u062A\u0627\u062D \u0644\u0645\u0643\u0627\u0644\u0645\u0629 \u0627\u0644\u0622\u0646. \u0644\u062F\u064A\u0647\u0645 \u062A\u0641\u0627\u0635\u064A\u0644 \u0645\u0648\u0636\u0648\u0639\u0643 \u0648\u0633\u064A\u062A\u0648\u0627\u0635\u0644\u0648\u0646 \u0645\u0639\u0643 \u0647\u0646\u0627 \u0642\u0631\u064A\u0628\u0627\u064B \u0644\u062A\u0631\u062A\u064A\u0628 \u0645\u0648\u0639\u062F \u0645\u0646\u0627\u0633\u0628." : "Our team isn't available for a call right now. They have your details and will contact you here shortly to arrange a time.",
           "scheduling",
           data
         );
         conv.status = "needs_staff";
-        await this.tellStaff(conv, data, `Please contact ${who}: the Zoom call was not set up because nobody accepted it and the AI receptionist is not connected.`);
+        await this.tellStaff(conv, data, `Please contact ${who}: the Zoom call was not set up because nobody accepted it.`);
       } else {
-        await this.book(conv, data, slot, { instant, afterHours, ai: away ? true : void 0, lawyerAway: away });
+        await this.book(conv, data, slot, { instant });
       }
       await this.db.putConversation(conv);
       this.sheets.logConversation(cfg, conv);
       return conv;
     });
   }
-  /** Call requests nobody answered in time go to the AI receptionist. */
+  /** Call requests nobody answered in time are closed and handed to the team. */
   async expireApprovals() {
     const now = Date.now();
     for (const c of await this.db.listConversations()) {
@@ -6847,18 +7039,16 @@ ${conv.zoomJoinUrl}`,
       );
     }
   }
-  /** Staff pressed "Zoom call" in the chat: book it now or at a chosen time, optionally with the AI receptionist. */
+  /** Staff pressed "Zoom call" in the chat: book it now or at a chosen time. */
   async startZoom(convId, opts) {
     return this.withLock(convId, async () => {
       const cfg = this.getCfg();
       const conv = await this.db.getConversation(convId);
       if (!conv) throw new Error("Conversation not found.");
       if (!conv.test && !zoomReady(cfg)) throw new Error("Connect Zoom on the Connections page first.");
-      if (opts.ai && !recallReady(cfg)) throw new Error("Connect Recall.ai on the Connections page first, or untick the AI receptionist.");
       const data = await this.training();
       const s = data.settings;
       let slot;
-      let afterHours = false;
       if (opts.startMs) {
         const minutes = Math.max(15, s.slotMinutes || 30);
         slot = {
@@ -6867,14 +7057,72 @@ ${conv.zoomJoinUrl}`,
           label: slotLabel(opts.startMs, conv.lang)
         };
       } else {
-        const now = instantSlot(s, conv.lang);
-        slot = now.slot;
-        afterHours = !now.inHours;
+        slot = instantSlot(s, conv.lang).slot;
       }
-      await this.book(conv, data, slot, { instant: !opts.startMs, afterHours, ai: opts.ai, manual: true });
+      await this.book(conv, data, slot, { instant: !opts.startMs, manual: true });
       await this.db.putConversation(conv);
       this.sheets.logConversation(cfg, conv);
       return conv;
+    });
+  }
+  /** Meetings page: the AI reads what staff wrote and prepares the meeting. */
+  async planMeeting(text, previous) {
+    return draftMeeting(this.getCfg(), await this.training(), await this.db.listConversations(), text, previous);
+  }
+  /** Meetings page: creates the Zoom meeting staff confirmed. */
+  async createPlannedMeeting(raw, sendWhatsApp) {
+    const cfg = this.getCfg();
+    if (!zoomReady(cfg)) throw new Error("Connect Zoom on the Connections page first.");
+    const data = await this.training();
+    const d = cleanDraft(raw, data);
+    if (!d.clientName) throw new Error("Add the client\u2019s name.");
+    const typedPhone = raw?.clientPhone;
+    if (typeof typedPhone === "string" && typedPhone.trim() && !d.clientPhone) {
+      throw new Error("Enter the WhatsApp number with its country code, e.g. +971 50 000 0000.");
+    }
+    const startMs = uaeInputMs(d.start);
+    if (!Number.isFinite(startMs)) throw new Error("Pick the date and time.");
+    if (startMs < Date.now() - 5 * 6e4 || startMs > Date.now() + 180 * 864e5) throw new Error("Pick a time from now up to 6 months ahead.");
+    if (sendWhatsApp && !d.clientPhone) throw new Error("Add the client\u2019s WhatsApp number to send them the link.");
+    const all = meetingClients(await this.db.listConversations());
+    const route = data.whatsappRoutes.find((r) => r.enabled && r.id === d.staffId);
+    const existing = all.find((c) => c.id === d.convId && (!d.clientPhone || c.clientPhone === d.clientPhone)) ?? (d.clientPhone ? all.find((c) => c.clientPhone === d.clientPhone) : void 0);
+    const lineId = greenReady(cfg) ? GREEN_LINE : route?.phoneNumberId || data.whatsappRoutes.find((r) => r.phoneNumberId)?.phoneNumberId || GREEN_LINE;
+    const id = existing?.id ?? (d.clientPhone ? `${lineId}:${d.clientPhone}` : `${MEETING_LINE}:${Date.now().toString(36)}`);
+    return this.withLock(id, async () => {
+      const conv = await this.db.getConversation(id) ?? this.newConversation(
+        data,
+        { lineId: d.clientPhone ? lineId : MEETING_LINE, from: id.slice(id.indexOf(":") + 1), name: d.clientName, messageId: "", type: "text", text: d.agenda },
+        false
+      );
+      if (conv.lineId === MEETING_LINE) conv.clientPhone = "";
+      if (!conv.clientName) conv.clientName = d.clientName;
+      if (route) {
+        conv.lineLabel = route.label;
+        conv.staffName = route.staffName;
+        conv.staffRole = route.staffRole;
+        conv.staffPhone = route.staffPhone;
+        conv.calendarId = route.calendarId;
+      }
+      conv.lang = d.lang;
+      if (!conv.caseDetails && (d.notes || d.agenda)) conv.caseDetails = (d.notes || d.agenda).slice(0, 1e3);
+      const slot = {
+        start: new Date(startMs).toISOString(),
+        end: new Date(startMs + d.minutes * 6e4).toISOString(),
+        label: slotLabel(startMs, conv.lang)
+      };
+      const brief = { title: d.title || `Meeting with ${d.clientName}`, agenda: d.agenda, notes: d.notes };
+      const before = conv.messages.length;
+      await this.book(conv, data, slot, { manual: true, brief, quiet: !sendWhatsApp });
+      conv.approval = void 0;
+      conv.awaitingDetails = void 0;
+      await this.db.putConversation(conv);
+      if (conv.lineId !== MEETING_LINE) this.sheets.logConversation(cfg, conv);
+      const invite = conv.messages.slice(before).find((m) => m.from === "ai");
+      const sent = Boolean(invite && invite.delivered !== false);
+      const meeting = (await this.meetings()).find((m) => m.convId === conv.id);
+      if (!meeting) throw new Error("The meeting was created but could not be loaded. Refresh the page.");
+      return { meeting, sent, problem: sendWhatsApp && !sent ? invite?.note || "The WhatsApp message was not sent." : void 0 };
     });
   }
   async book(conv, data, slot, opts = {}) {
@@ -6883,8 +7131,6 @@ ${conv.zoomJoinUrl}`,
     const minutes = Math.round((Date.parse(slot.end) - Date.parse(slot.start)) / 6e4);
     const who = conv.clientName || `+${conv.clientPhone}`;
     const lang = conv.lang;
-    const receptionist = (opts.ai ?? s.zoomVoiceAgent) && recallReady(cfg);
-    let agentNote = "";
     try {
       let joinUrl = "https://zoom.us/j/0000000000 (test booking: nothing was created)";
       if (!conv.test) {
@@ -6894,10 +7140,11 @@ ${conv.zoomJoinUrl}`,
         }
         const meeting = await createMeeting(
           cfg,
-          `${s.firmName}: consultation with ${who}`,
+          `${s.firmName}: ${opts.brief?.title || `consultation with ${who}`}`,
           uaeLocalIso(Date.parse(slot.start)),
           minutes,
-          receptionist
+          false,
+          opts.brief?.agenda ?? ""
         );
         joinUrl = meeting.joinUrl;
         conv.zoomMeetingId = meeting.id;
@@ -6910,74 +7157,66 @@ ${conv.zoomJoinUrl}`,
         const calendarId = conv.calendarId || cfg.google.calendarId;
         if (googleReady(cfg) && calendarId) await createEvent(cfg, calendarId, {
           summary: `Client meeting: ${who}`,
-          description: `Booked automatically by ${s.assistantName}.
-Client: ${who}
-WhatsApp: +${conv.clientPhone}
+          description: `${opts.brief ? "Created from the dashboard." : `Booked automatically by ${s.assistantName}.`}
+Client: ${who}${conv.clientPhone ? `
+WhatsApp: +${conv.clientPhone}` : ""}
 Line: ${conv.lineLabel}
-Zoom: ${joinUrl}`,
+Zoom: ${joinUrl}${opts.brief?.agenda ? `
+
+Agenda:
+${opts.brief.agenda}` : ""}${opts.brief?.notes ? `
+
+About the client:
+${opts.brief.notes}` : ""}`,
           start: uaeLocalIso(Date.parse(slot.start)),
           end: uaeLocalIso(Date.parse(slot.end)),
           location: joinUrl
         });
-        if (receptionist) {
-          try {
-            conv.recallBotId = await scheduleReceptionist(cfg, {
-              meetingUrl: joinUrl,
-              startMs: Date.parse(slot.start),
-              botName: `${s.assistantName} (AI)`,
-              instructions: receptionistInstructions(data, conv, slot.label, {
-                afterHours: opts.afterHours,
-                lawyerAway: opts.lawyerAway
-              }),
-              convId: conv.id
-            });
-            agentNote = "AI receptionist booked to join the call";
-          } catch (e) {
-            await this.db.log({ level: "warning", text: `AI receptionist not booked: ${e.message}`, convId: conv.id });
-          }
-        }
       } else {
         conv.meetingStartsAt = slot.start;
         conv.meetingEndsAt = slot.end;
         conv.zoomJoinUrl = joinUrl;
-        if (receptionist) agentNote = "Test chat: the AI receptionist would join the call";
       }
+      conv.meetingBrief = opts.brief;
       conv.pendingSlots = void 0;
       conv.pendingSince = void 0;
       conv.status = "booked";
-      const away = opts.lawyerAway && agentNote;
-      const intro = away ? lang === "AR" ? `
+      const briefText = opts.brief ? [opts.brief.agenda && `Agenda:
+${opts.brief.agenda}`, opts.brief.notes && `About the client:
+${opts.brief.notes}`].filter(Boolean).join("\n\n") : "";
+      if (opts.brief) {
+        this.push(conv, {
+          from: "system",
+          text: `Zoom meeting created from the dashboard for ${slot.label} (UAE): ${opts.brief.title}
+${joinUrl}${briefText ? `
 
-${conv.staffName} \u063A\u064A\u0631 \u0645\u062A\u0627\u062D \u0644\u0644\u0627\u0646\u0636\u0645\u0627\u0645\u060C \u0644\u0630\u0644\u0643 \u0633\u064A\u062A\u0648\u0644\u0649 \u0645\u0633\u0627\u0639\u062F\u0646\u0627 \u0627\u0644\u0630\u0643\u064A \u0627\u0644\u0645\u0643\u0627\u0644\u0645\u0629 \u0648\u064A\u0623\u062E\u0630 \u062A\u0641\u0627\u0635\u064A\u0644 \u0645\u0648\u0636\u0648\u0639\u0643\u060C \u062B\u0645 \u064A\u062A\u0627\u0628\u0639 \u0645\u0639\u0643 ${conv.staffName} \u0639\u0644\u0649 \u0648\u0627\u062A\u0633\u0627\u0628.` : `
-
-${conv.staffName} isn't available to join, so our AI assistant will take the call and note your details, and ${conv.staffName} will follow up with you on WhatsApp.` : agentNote ? lang === "AR" ? `
-
-\u0633\u064A\u0633\u062A\u0642\u0628\u0644\u0643 \u0645\u0633\u0627\u0639\u062F\u0646\u0627 \u0627\u0644\u0630\u0643\u064A \u0641\u064A \u0628\u062F\u0627\u064A\u0629 \u0627\u0644\u0627\u062C\u062A\u0645\u0627\u0639 \u0644\u064A\u0623\u062E\u0630 \u062A\u0641\u0627\u0635\u064A\u0644 \u0645\u0648\u0636\u0648\u0639\u0643\u060C \u062B\u0645 \u064A\u0646\u0636\u0645 ${conv.staffName}.` : `
-
-Our AI assistant will welcome you when the call starts and take the details of your matter, then ${conv.staffName} will join.` : "";
-      const nowText = !opts.instant ? "" : away ? lang === "AR" ? `\u064A\u0645\u0643\u0646\u0643 \u0627\u0644\u0627\u0646\u0636\u0645\u0627\u0645 \u0625\u0644\u0649 \u0627\u062C\u062A\u0645\u0627\u0639 Zoom \u0627\u0644\u0622\u0646:
-${joinUrl}${intro}` : `You can join the Zoom call now:
-${joinUrl}${intro}` : lang === "AR" ? `\u064A\u0645\u0643\u0646\u0643 \u0627\u0644\u0627\u0646\u0636\u0645\u0627\u0645 \u0625\u0644\u0649 \u0627\u062C\u062A\u0645\u0627\u0639 Zoom \u0627\u0644\u0622\u0646:
+${briefText}` : ""}`
+        });
+      }
+      const nowText = !opts.instant ? "" : lang === "AR" ? `\u064A\u0645\u0643\u0646\u0643 \u0627\u0644\u0627\u0646\u0636\u0645\u0627\u0645 \u0625\u0644\u0649 \u0627\u062C\u062A\u0645\u0627\u0639 Zoom \u0645\u0639 \u0641\u0631\u064A\u0642\u0646\u0627 \u0627\u0644\u0622\u0646:
 ${joinUrl}
 
-${agentNote ? opts.afterHours ? "\u0633\u064A\u0633\u062A\u0642\u0628\u0644\u0643 \u0645\u0633\u0627\u0639\u062F\u0646\u0627 \u0627\u0644\u0630\u0643\u064A \u062E\u0644\u0627\u0644 \u062F\u0642\u064A\u0642\u0629 \u0644\u064A\u0623\u062E\u0630 \u062A\u0641\u0627\u0635\u064A\u0644 \u0645\u0648\u0636\u0648\u0639\u0643. \u0646\u062D\u0646 \u062E\u0627\u0631\u062C \u0633\u0627\u0639\u0627\u062A \u0627\u0644\u0639\u0645\u0644 \u0627\u0644\u0622\u0646\u060C \u0644\u0630\u0644\u0643 \u0642\u062F \u0644\u0627 \u064A\u062A\u0645\u0643\u0646 \u0627\u0644\u0645\u062D\u0627\u0645\u064A \u0645\u0646 \u0627\u0644\u0627\u0646\u0636\u0645\u0627\u0645\u060C \u0648\u0633\u064A\u062A\u0648\u0627\u0635\u0644 \u0645\u0639\u0643 \u0641\u064A \u0623\u0642\u0631\u0628 \u0648\u0642\u062A." : `\u0633\u064A\u0633\u062A\u0642\u0628\u0644\u0643 \u0645\u0633\u0627\u0639\u062F\u0646\u0627 \u0627\u0644\u0630\u0643\u064A \u062E\u0644\u0627\u0644 \u062F\u0642\u064A\u0642\u0629 \u0644\u064A\u0623\u062E\u0630 \u062A\u0641\u0627\u0635\u064A\u0644 \u0645\u0648\u0636\u0648\u0639\u0643\u060C \u0648\u0642\u062F \u0623\u0628\u0644\u063A\u0646\u0627 ${conv.staffName} \u0644\u0644\u0627\u0646\u0636\u0645\u0627\u0645.` : `\u0623\u0628\u0644\u063A\u0646\u0627 ${conv.staffName} \u0648\u0633\u064A\u0646\u0636\u0645 \u0625\u0644\u064A\u0643 \u0641\u064A \u0623\u0642\u0631\u0628 \u0648\u0642\u062A.`}` : `You can join the Zoom call now:
+\u0623\u0628\u0644\u063A\u0646\u0627 \u0641\u0631\u064A\u0642\u0646\u0627 \u0648\u0633\u064A\u0646\u0636\u0645 \u0625\u0644\u064A\u0643 \u0623\u062D\u062F \u0623\u0639\u0636\u0627\u0626\u0647 \u0641\u064A \u0623\u0642\u0631\u0628 \u0648\u0642\u062A.` : `You can join the Zoom call with our team now:
 ${joinUrl}
 
-${agentNote ? opts.afterHours ? "Our AI assistant will welcome you within a minute and take the details of your matter. It's outside office hours, so the lawyer may not be able to join now; they will follow up with you as soon as possible." : `Our AI assistant will welcome you within a minute and take the details of your matter. We have asked ${conv.staffName} to join you.` : `We have asked ${conv.staffName} to join you as soon as possible.`}`;
-      await this.reply(
-        conv,
-        nowText || confirmText(slot, conv.staffName, joinUrl, lang) + intro,
-        "scheduling",
-        data,
-        ["Meeting booked automatically", agentNote].filter(Boolean).join(" \xB7 ")
-      );
+We have let our team know, and a member of the team will join you as soon as possible.`;
+      if (!opts.quiet) {
+        await this.reply(
+          conv,
+          nowText || confirmText(slot, joinUrl, lang),
+          "scheduling",
+          data,
+          opts.manual ? "Meeting created from the dashboard" : "Meeting booked automatically"
+        );
+      }
       await this.db.log({ level: "success", text: `Meeting booked: ${who} with ${conv.staffName}, ${slot.label}.`, convId: conv.id });
       this.sheets.logBooking(cfg, conv, slot.label, minutes, joinUrl);
       await this.tellStaff(
         conv,
         data,
-        away ? `The AI receptionist is taking the Zoom call with ${who} (${slot.label}, UAE). Zoom: ${joinUrl}
-Join if you become free; otherwise please follow up with the client afterwards.` : `${opts.instant ? "URGENT: the client asked to talk NOW. Zoom call starting" : "New meeting booked for"} ${slot.label} (UAE). Zoom: ${joinUrl}${conv.recallBotId ? "\nThe AI receptionist joins first and takes the details; join when you are ready." : ""}`
+        `${opts.instant && !opts.manual ? "URGENT: the client asked to talk NOW. Zoom call starting" : "New meeting booked for"} ${slot.label} (UAE). Zoom: ${joinUrl}${briefText && conv.staffPhone ? `
+
+${briefText.slice(0, 1200)}` : ""}`
       );
     } catch (e) {
       if (opts.manual) throw e;
@@ -7034,7 +7273,8 @@ Join if you become free; otherwise please follow up with the client afterwards.`
         zoomMeetingId: c.zoomMeetingId,
         phase,
         ai,
-        summary: c.meetingSummary
+        summary: c.meetingSummary,
+        ...c.meetingBrief ?? {}
       });
     }
     return list.sort((a, b) => Date.parse(a.start) - Date.parse(b.start));
@@ -7818,7 +8058,7 @@ function createApiHandler(getEnv) {
         }
       }
       if (path === "/api/autopilot/conversations" && method === "GET") {
-        const list = await ap.db.listConversations();
+        const list = (await ap.db.listConversations()).filter((c) => c.lineId !== MEETING_LINE);
         return sendJson(res, 200, { conversations: list.map(summary) });
       }
       const fileMatch = path.match(/^\/api\/autopilot\/files\/([^/]+)$/);
@@ -7880,7 +8120,7 @@ function createApiHandler(getEnv) {
             }
           }
           try {
-            return sendJson(res, 200, await ap.startZoom(id, { startMs, ai: b.ai !== false }));
+            return sendJson(res, 200, await ap.startZoom(id, { startMs }));
           } catch (e) {
             return sendJson(res, 400, { error: e.message });
           }
@@ -7899,6 +8139,23 @@ function createApiHandler(getEnv) {
       }
       if (path === "/api/autopilot/meetings" && method === "GET") {
         return sendJson(res, 200, { meetings: await ap.meetings() });
+      }
+      if (path === "/api/autopilot/meetings/plan" && method === "POST") {
+        const b = await readJson(req, 4e4);
+        if (typeof b.text !== "string" || !b.text.trim() || b.text.length > 4e3) {
+          return sendJson(res, 400, { error: "Tell the AI who the meeting is with and what it is about." });
+        }
+        return sendJson(res, 200, await ap.planMeeting(b.text.trim(), b.draft ?? void 0));
+      }
+      if (path === "/api/autopilot/meetings" && method === "POST") {
+        const b = await readJson(req, 4e4);
+        try {
+          const result = await ap.createPlannedMeeting(b.draft, b.sendWhatsApp === true);
+          await ap.db.flush();
+          return sendJson(res, 200, result);
+        } catch (e) {
+          return sendJson(res, 400, { error: e.message });
+        }
       }
       if (path === "/api/autopilot/activity" && method === "GET") {
         return sendJson(res, 200, { activity: await ap.db.activity(150) });

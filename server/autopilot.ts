@@ -1,11 +1,12 @@
 import type { ServerConfig } from './config';
 import { googleReady, recallReady, zoomReady } from './config';
-import { botState, dismissBot, receptionistInstructions, scheduleReceptionist } from './recall';
+import { botState, dismissBot } from './recall';
 import { Storage } from './storage';
 import { callProvider, providerReady } from './providers';
 import { downloadIncoming, lineReady, markRead, notifyStaff, sendFile, sendText } from './whatsapp';
 import { readChatFile, saveChatFile } from './chatFiles';
-import { GREEN_LINE, GREEN_PER_CHAT_HOUR, greenAllow } from './greenapi';
+import { GREEN_LINE, GREEN_PER_CHAT_HOUR, greenAllow, greenReady } from './greenapi';
+import { MEETING_LINE, cleanDraft, draftMeeting, meetingClients, uaeInputMs } from './meetingPlanner';
 import { busyTimes, createEvent } from './google';
 import { createMeeting, meetingSummary } from './zoom';
 import {
@@ -36,7 +37,7 @@ import type { Decision, Lang, QA, TrainingData, WhatsAppRoute } from '../src/tra
 import { askAssistantAi } from '../src/training/ai';
 import type { ChatTurn, ModelCaller } from '../src/training/ai';
 import { detectStyle } from '../src/training/language';
-import type { Conversation, ConvMedia, ConvMessage, MeetingInfo, Slot } from '../src/autopilot/types';
+import type { Conversation, ConvMedia, ConvMessage, MeetingInfo, MeetingDraftResult, Slot } from '../src/autopilot/types';
 
 export interface Incoming {
   lineId: string;
@@ -72,6 +73,8 @@ function acceptsMeetingOffer(conv: Conversation, text: string): boolean {
   const last = [...conv.messages].reverse().find((m) => m.from === 'ai' || m.from === 'staff');
   if (!last || !/[?؟]/.test(last.text)) return false;
   if (!/book|meeting|zoom|consultation|appointment|call|موعد|اجتماع|استشارة|مكالمة/i.test(last.text)) return false;
+  // The AI asked which day and time suit the client, and they answered with one.
+  if (/day and time|preferred (day|time)|what time|اليوم والوقت|الوقت المناسب/i.test(last.text) && mentionsDayOrTime(text)) return true;
   return /^(yes|yeah|yep|yup|sure|ok|okay|please|yes please|sounds good|go ahead|why not|let'?s do it|نعم|ايوه|أيوه|اكيد|أكيد|تمام|ماشي|اوكي|موافق)(?=$|[\s.!,])/i.test(
     text.trim()
   );
@@ -83,9 +86,24 @@ function acceptsCallNow(conv: Conversation, text: string): boolean {
   return !!last && /right now|الآن/.test(last.text) && acceptsMeetingOffer(conv, text);
 }
 
+/** "Who will I meet?", "Is the call with an AI?": a question about who attends, not a request to book. */
+function asksWhoAttends(text: string): boolean {
+  const t = text.toLowerCase();
+  const meeting = /\b(m(ee|e|ea)t(i?n?g)?|call|zoom|appointment|consultation|attend|join)\b|اجتماع|مكالمة|موعد|زوم/.test(t);
+  if (!meeting) return false;
+  return (
+    /^(?:\W*\w+\W+){0,3}(who|whom)\s+(will|would|am|is|are|do|does|joins|attends|going|can)\b/.test(t) ||
+    /\b(who|whom)\s+(will|would|is|am)\s+(be|attend|join|i|we)\b/.test(t) ||
+    /\b(meet|meeting|speak|talk|call|zoom)\b.*\bwith (who|whom)\b/.test(t) ||
+    /\b(is|are|will|am|do|does)\b.*\b(ai|a\.i|bot|robot|human|real (person|people|lawyer))\b/.test(t) ||
+    /\b(ai|bot|robot)\b.*\bor\b/.test(t) ||
+    /(من|مين) (سيكون|سيحضر|بيكون|راح يكون|معي|معاي)|مع (من|مين)|ذكاء اصطناعي|روبوت/.test(t)
+  );
+}
+
 /** Greetings and "can we have a meeting now" words: a message made only of these says nothing about the case. */
 const CHATTER =
-  /\b(hi+|hello|hey|salam|dear|sir|madam|please|pls|plz|can|could|would|we|i|me|my|you|u|have|want|need|like|a|an|the|to|for|book|booking|set|up|arrange|meeting|meet|zoom|call|video|now|right|asap|today|immediately|in|on|with|lawyer|advocate|consultation|appointment|yes|yeah|ok|okay|sure|is|it|possible|talk|speak|let'?s|let|us|do|link|send|join|again|there|hai)\b|مرحبا|السلام عليكم|اجتماع|موعد|الآن|الان|حالا|زوم|مكالمة|ممكن|أريد|اريد|نعم|محامي|استشارة|لو سمحت|من فضلك/gi;
+  /\b(hi+|hello|hey|salam|dear|sir|madam|please|pls|plz|can|could|would|we|i|me|my|you|u|your|our|have|want|need|like|a|an|the|to|for|book|booking|set|up|arrange|meeting|meet|zoom|call|video|now|right|asap|today|immediately|in|on|with|lawyer|advocate|team|someone|consultation|appointment|yes|yeah|ok|okay|sure|is|it|possible|talk|speak|let'?s|let|us|do|link|send|join|again|there|hai)\b|مرحبا|السلام عليكم|اجتماع|موعد|الآن|الان|حالا|زوم|مكالمة|ممكن|أريد|اريد|نعم|محامي|فريق|فريقكم|استشارة|لو سمحت|من فضلك/gi;
 
 /** Does the message say something about the matter itself (not just "hi" or "meeting now")? */
 function aboutTheCase(text: string): boolean {
@@ -295,15 +313,16 @@ export class Autopilot {
   /** Tells the responsible staff member, by WhatsApp, that a chat needs them. */
   private async tellStaff(conv: Conversation, data: TrainingData, summary: string) {
     const cfg = this.getCfg();
-    const who = conv.clientName ? `${conv.clientName} (+${conv.clientPhone})` : `+${conv.clientPhone}`;
+    const who = !conv.clientPhone ? conv.clientName : conv.clientName ? `${conv.clientName} (+${conv.clientPhone})` : `+${conv.clientPhone}`;
     if (!data.settings.notifyStaff) return;
+    const lineId = conv.lineId === MEETING_LINE ? GREEN_LINE : conv.lineId;
     if (conv.test) {
       this.push(conv, { from: 'system', text: `Test chat: ${conv.staffName} would be notified. ${summary}` });
       return;
     }
     // A number added to the line after the chat started still counts.
     const staffPhone = conv.staffPhone || data.whatsappRoutes.find((r) => r.enabled && r.label === conv.lineLabel)?.staffPhone;
-    if (!staffPhone || !lineReady(cfg, conv.lineId)) {
+    if (!staffPhone || !lineReady(cfg, lineId)) {
       this.push(conv, {
         from: 'system',
         text: `${conv.staffName} could not be notified: ${!staffPhone ? 'no staff WhatsApp number on this line' : 'WhatsApp is not connected'}. ${summary}`,
@@ -311,7 +330,7 @@ export class Autopilot {
       return;
     }
     try {
-      await notifyStaff(cfg, conv.lineId, staffPhone, who, summary);
+      await notifyStaff(cfg, lineId, staffPhone, who, summary);
       this.push(conv, { from: 'system', text: `${conv.staffName} notified on WhatsApp. ${summary}` });
     } catch (e) {
       this.push(conv, { from: 'system', text: `Could not notify ${conv.staffName}: ${(e as Error).message}` });
@@ -449,6 +468,19 @@ export class Autopilot {
       return;
     }
 
+    if (asksWhoAttends(text)) {
+      const booked = Boolean(conv.approval || activeMeeting(conv) || conv.pendingSlots?.length || conv.awaitingDetails);
+      await this.reply(
+        conv,
+        lang === 'AR'
+          ? `سيكون الاجتماع مع أحد أعضاء فريقنا في ${s.firmName}.${booked ? '' : ' هل تحب أن أرتب لك اجتماعاً مع فريقنا؟'}`
+          : `Your meeting will be with a member of our team at ${s.firmName}.${booked ? '' : ' Would you like me to arrange a meeting with our team?'}`,
+        'scheduling',
+        data
+      );
+      return;
+    }
+
     // The client is answering our question about what the case is about.
     if (conv.awaitingDetails) {
       const asked = conv.awaitingDetails;
@@ -477,7 +509,7 @@ export class Autopilot {
       if (fresh && asksForNow(text) && (await this.bookNow(conv, data))) return;
       // Otherwise the AI might answer "Done, you're booked" for a time that was never booked.
       if (fresh && mentionsDayOrTime(text)) {
-        const list = offerText(conv.pendingSlots, conv.staffName, lang);
+        const list = offerText(conv.pendingSlots, lang);
         await this.reply(
           conv,
           lang === 'AR'
@@ -509,7 +541,7 @@ export class Autopilot {
       askAssistantAi(text, history, data, isFirst, local, {
         caller: this.caller(),
         allowSensitive: s.aiHandlesSensitive,
-        offerCallWith: this.canOfferCall(conv, data) ? conv.staffName : undefined,
+        offerCall: this.canOfferCall(conv, data),
       });
 
     if (local.kind === 'greeting' && !aiReady) {
@@ -557,7 +589,11 @@ export class Autopilot {
 
     // A taught answer about meetings (e.g. "we can meet on Zoom") must not stop an actual request from being booked.
     const wantsMeeting =
-      local.kind === 'scheduling' || (local.kind === 'qa' && concepts.has('#meeting')) || acceptsMeetingOffer(conv, text);
+      local.kind === 'scheduling' ||
+      (local.kind === 'qa' &&
+        (concepts.has('#meeting') ||
+          (concepts.has('#book') && concepts.has('#consultation') && !/^\s*(how|where|what|كيف|أين|اين)(\s|$)/i.test(text)))) ||
+      acceptsMeetingOffer(conv, text);
     if (wantsMeeting) {
       if (await this.alreadyArranged(conv, data)) return;
       const instant = asksForNow(text) || acceptsCallNow(conv, text);
@@ -568,8 +604,8 @@ export class Autopilot {
         await this.reply(
           conv,
           lang === 'AR'
-            ? 'بكل سرور. حتى أوصلك بالمحامي المناسب، ممكن تخبرني باختصار عن موضوعك؟'
-            : `Of course${first ? `, ${first}` : ''}. So I can get the right lawyer for you, could you tell me briefly what it's about?`,
+            ? 'بكل سرور. سأرتب لك اجتماعاً مع فريقنا. ممكن تخبرني باختصار عن موضوعك حتى نجهز الفريق المناسب؟'
+            : `Of course${first ? `, ${first}` : ''}. I'll arrange a meeting with our team. Could you tell me briefly what it's about, so the right people are ready for you?`,
           'scheduling',
           data,
           'Asked for the case details'
@@ -638,8 +674,8 @@ export class Autopilot {
   private withCallOffer(conv: Conversation, data: TrainingData, reply: string): string {
     if (!this.canOfferCall(conv, data) || /zoom/i.test(reply)) return reply;
     return conv.lang === 'AR'
-      ? `${reply}\n\nإذا أحببت، أستطيع ترتيب مكالمة Zoom مع ${conv.staffName} الآن لتناقش الموضوع مباشرة. هل يناسبك ذلك؟`
-      : `${reply}\n\nIf you like, I can set up a Zoom call with ${conv.staffName} right now so you can talk it through. Would that help?`;
+      ? `${reply}\n\nإذا أحببت، أستطيع ترتيب مكالمة Zoom مع فريقنا الآن لتناقش الموضوع مباشرة. هل يناسبك ذلك؟`
+      : `${reply}\n\nIf you like, I can set up a Zoom call with our team right now so you can talk it through. Would that help?`;
   }
 
   private canOfferCall(conv: Conversation, data: TrainingData): boolean {
@@ -669,8 +705,8 @@ export class Autopilot {
       await this.reply(
         conv,
         ar
-          ? `ما زلت بانتظار تأكيد ${conv.staffName}. سأرسل لك رابط Zoom هنا خلال دقائق قليلة.`
-          : `I'm just waiting for ${conv.staffName} to confirm. I'll send the Zoom link here in a few minutes.`,
+          ? 'ما زلت بانتظار تأكيد فريقنا. سأرسل لك رابط Zoom هنا خلال دقائق قليلة.'
+          : "I'm just waiting for our team to confirm. I'll send the Zoom link here in a few minutes.",
         'scheduling',
         data
       );
@@ -683,11 +719,11 @@ export class Autopilot {
       conv,
       ar
         ? started
-          ? `اجتماع Zoom جاهز، يمكنك الانضمام الآن:\n${conv.zoomJoinUrl}`
-          : `اجتماعك على Zoom محجوز ${when}:\n${conv.zoomJoinUrl}`
+          ? `اجتماع Zoom مع فريقنا جاهز، يمكنك الانضمام الآن:\n${conv.zoomJoinUrl}`
+          : `اجتماعك مع فريقنا على Zoom محجوز ${when}:\n${conv.zoomJoinUrl}`
         : started
-        ? `Your Zoom call is ready, you can join now:\n${conv.zoomJoinUrl}`
-        : `Your Zoom call is booked for ${when}:\n${conv.zoomJoinUrl}`,
+        ? `Your Zoom call with our team is ready, you can join now:\n${conv.zoomJoinUrl}`
+        : `Your Zoom call with our team is booked for ${when}:\n${conv.zoomJoinUrl}`,
       'scheduling',
       data,
       'Existing meeting link sent again'
@@ -724,8 +760,8 @@ export class Autopilot {
         await this.reply(
           conv,
           lang === 'AR'
-            ? `لا توجد مواعيد متاحة خلال الأيام القادمة في تقويم ${conv.staffName}. سيتواصل معك فريقنا لتحديد موعد مناسب.`
-            : `${conv.staffName}'s calendar is fully booked for the coming days. Our team will contact you to arrange a suitable time.`,
+            ? 'لا توجد مواعيد متاحة مع فريقنا خلال الأيام القادمة. سيتواصل معك فريقنا لتحديد موعد مناسب.'
+            : 'Our team is fully booked for the coming days. They will contact you to arrange a suitable time.',
           'scheduling',
           data
         );
@@ -737,7 +773,7 @@ export class Autopilot {
       conv.pendingSince = new Date().toISOString();
       await this.reply(
         conv,
-        offerText(slots, conv.staffName, lang),
+        offerText(slots, lang),
         'scheduling',
         data,
         useCalendar ? 'Times offered from the calendar' : 'Times offered from working hours (no calendar connected)'
@@ -750,25 +786,18 @@ export class Autopilot {
     }
   }
 
-  /**
-   * "Can we meet now?": books a Zoom call starting in about two minutes. Outside working hours this only happens
-   * when the AI receptionist can join, so the client is never left alone in an empty call.
-   */
+  /** "Can we meet now?": books a Zoom call with the team starting in about two minutes, during working hours only. */
   private async bookNow(conv: Conversation, data: TrainingData): Promise<boolean> {
     const cfg = this.getCfg();
     const s = data.settings;
     if (!s.autoBook || !(conv.test || zoomReady(cfg))) return false;
     const { slot, inHours } = instantSlot(s, conv.lang);
-    const receptionist = s.zoomVoiceAgent && recallReady(cfg);
-    if (!inHours && !receptionist) return false;
-    await this.requestCall(conv, data, slot, { instant: true, afterHours: !inHours });
+    if (!inHours) return false;
+    await this.requestCall(conv, data, slot, { instant: true, afterHours: false });
     return true;
   }
 
-  /**
-   * Asks the lawyer on WhatsApp to accept the call before the Zoom link is created. With no answer in time (or a
-   * "no"), the AI receptionist takes the call instead; see resolveApproval.
-   */
+  /** Asks the lawyer on WhatsApp to accept the call before the Zoom link is created; see resolveApproval. */
   private async requestCall(conv: Conversation, data: TrainingData, slot: Slot, opts: { instant: boolean; afterHours: boolean }) {
     const s = data.settings;
     if (!s.lawyerApproval) {
@@ -804,10 +833,10 @@ export class Autopilot {
     await this.reply(
       conv,
       conv.lang === 'AR'
-        ? `شكراً${first ? ` ${first}` : ''}. أرسلت التفاصيل إلى ${conv.staffName} وطلبت تأكيد المكالمة${
+        ? `شكراً${first ? ` ${first}` : ''}. أرسلت التفاصيل إلى فريقنا وطلبت تأكيد المكالمة${
             opts.instant ? '' : ` (${slot.label})`
           }. سأرسل لك رابط Zoom هنا خلال ${wait} دقائق.`
-        : `Thanks${first ? ` ${first}` : ''}. I've passed your details to ${conv.staffName} and asked them to confirm the call${
+        : `Thanks${first ? ` ${first}` : ''}. I've passed your details to our team and asked them to confirm the call${
             opts.instant ? '' : ` for ${slot.label}`
           }. I'll send you the Zoom link here within ${wait} minutes.`,
       'scheduling',
@@ -819,12 +848,12 @@ export class Autopilot {
     if (details) lines.push(`Case: ${details.slice(0, 500)}`);
     lines.push(
       '',
-      `Reply YES ${code} to take the call, or NO ${code} if you can't. With no reply in ${wait} minutes, the AI receptionist takes the call and you get the summary.`
+      `Reply YES ${code} to take the call, or NO ${code} if you can't. With no reply in ${wait} minutes, the client is told the team will contact them.`
     );
     await this.tellStaff(conv, data, lines.join('\n'));
   }
 
-  /** The lawyer accepted or declined the call, or did not answer in time. Creates the Zoom meeting either way. */
+  /** The lawyer accepted or declined the call, or did not answer in time. Only an accepted call gets a Zoom meeting. */
   async resolveApproval(convId: string, decision: 'approve' | 'decline' | 'timeout', via: string) {
     return this.withLock(convId, async () => {
       const cfg = this.getCfg();
@@ -842,33 +871,29 @@ export class Autopilot {
           decision === 'approve'
             ? `${conv.staffName} accepted the Zoom call ${via}.`
             : decision === 'decline'
-            ? `${conv.staffName} declined the Zoom call ${via}. The AI receptionist takes the call instead.`
-            : `${conv.staffName} did not answer within ${data.settings.approvalWaitMin} minutes. The AI receptionist takes the call instead.`,
+            ? `${conv.staffName} declined the Zoom call ${via}.`
+            : `${conv.staffName} did not answer within ${data.settings.approvalWaitMin} minutes.`,
       });
       // A time that passed while we waited becomes a call starting now.
-      let { slot, instant, afterHours } = req;
+      let { slot, instant } = req;
       if (Date.parse(slot.start) < Date.now() + 60_000) {
-        const now = instantSlot(data.settings, conv.lang);
-        slot = now.slot;
+        slot = instantSlot(data.settings, conv.lang).slot;
         instant = true;
-        afterHours = !now.inHours;
       }
-      // The lawyer said yes, so office hours no longer matter.
-      if (!away) afterHours = false;
-      if (away && !conv.test && !recallReady(cfg)) {
+      if (away) {
         // Nobody would be in the call: do not send the client into an empty meeting.
         await this.reply(
           conv,
           conv.lang === 'AR'
-            ? `${conv.staffName} غير متاح لمكالمة الآن. لديه تفاصيل موضوعك وسيتواصل معك هنا قريباً لترتيب موعد مناسب.`
-            : `${conv.staffName} isn't available for a call right now. They have your details and will contact you here shortly to arrange a time.`,
+            ? 'فريقنا غير متاح لمكالمة الآن. لديهم تفاصيل موضوعك وسيتواصلون معك هنا قريباً لترتيب موعد مناسب.'
+            : "Our team isn't available for a call right now. They have your details and will contact you here shortly to arrange a time.",
           'scheduling',
           data
         );
         conv.status = 'needs_staff';
-        await this.tellStaff(conv, data, `Please contact ${who}: the Zoom call was not set up because nobody accepted it and the AI receptionist is not connected.`);
+        await this.tellStaff(conv, data, `Please contact ${who}: the Zoom call was not set up because nobody accepted it.`);
       } else {
-        await this.book(conv, data, slot, { instant, afterHours, ai: away ? true : undefined, lawyerAway: away });
+        await this.book(conv, data, slot, { instant });
       }
       await this.db.putConversation(conv);
       this.sheets.logConversation(cfg, conv);
@@ -876,7 +901,7 @@ export class Autopilot {
     });
   }
 
-  /** Call requests nobody answered in time go to the AI receptionist. */
+  /** Call requests nobody answered in time are closed and handed to the team. */
   async expireApprovals() {
     const now = Date.now();
     for (const c of await this.db.listConversations()) {
@@ -887,18 +912,16 @@ export class Autopilot {
     }
   }
 
-  /** Staff pressed "Zoom call" in the chat: book it now or at a chosen time, optionally with the AI receptionist. */
-  async startZoom(convId: string, opts: { startMs?: number; ai: boolean }) {
+  /** Staff pressed "Zoom call" in the chat: book it now or at a chosen time. */
+  async startZoom(convId: string, opts: { startMs?: number }) {
     return this.withLock(convId, async () => {
       const cfg = this.getCfg();
       const conv = await this.db.getConversation(convId);
       if (!conv) throw new Error('Conversation not found.');
       if (!conv.test && !zoomReady(cfg)) throw new Error('Connect Zoom on the Connections page first.');
-      if (opts.ai && !recallReady(cfg)) throw new Error('Connect Recall.ai on the Connections page first, or untick the AI receptionist.');
       const data = await this.training();
       const s = data.settings;
       let slot: Slot;
-      let afterHours = false;
       if (opts.startMs) {
         const minutes = Math.max(15, s.slotMinutes || 30);
         slot = {
@@ -907,14 +930,80 @@ export class Autopilot {
           label: slotLabel(opts.startMs, conv.lang),
         };
       } else {
-        const now = instantSlot(s, conv.lang);
-        slot = now.slot;
-        afterHours = !now.inHours;
+        slot = instantSlot(s, conv.lang).slot;
       }
-      await this.book(conv, data, slot, { instant: !opts.startMs, afterHours, ai: opts.ai, manual: true });
+      await this.book(conv, data, slot, { instant: !opts.startMs, manual: true });
       await this.db.putConversation(conv);
       this.sheets.logConversation(cfg, conv);
       return conv;
+    });
+  }
+
+  /** Meetings page: the AI reads what staff wrote and prepares the meeting. */
+  async planMeeting(text: string, previous?: unknown): Promise<MeetingDraftResult> {
+    return draftMeeting(this.getCfg(), await this.training(), await this.db.listConversations(), text, previous);
+  }
+
+  /** Meetings page: creates the Zoom meeting staff confirmed. */
+  async createPlannedMeeting(raw: unknown, sendWhatsApp: boolean): Promise<{ meeting: MeetingInfo; sent: boolean; problem?: string }> {
+    const cfg = this.getCfg();
+    if (!zoomReady(cfg)) throw new Error('Connect Zoom on the Connections page first.');
+    const data = await this.training();
+    const d = cleanDraft(raw, data);
+    if (!d.clientName) throw new Error('Add the client’s name.');
+    const typedPhone = (raw as { clientPhone?: unknown } | null)?.clientPhone;
+    if (typeof typedPhone === 'string' && typedPhone.trim() && !d.clientPhone) {
+      throw new Error('Enter the WhatsApp number with its country code, e.g. +971 50 000 0000.');
+    }
+    const startMs = uaeInputMs(d.start);
+    if (!Number.isFinite(startMs)) throw new Error('Pick the date and time.');
+    if (startMs < Date.now() - 5 * 60_000 || startMs > Date.now() + 180 * 86400_000) throw new Error('Pick a time from now up to 6 months ahead.');
+    if (sendWhatsApp && !d.clientPhone) throw new Error('Add the client’s WhatsApp number to send them the link.');
+
+    const all = meetingClients(await this.db.listConversations());
+    const route = data.whatsappRoutes.find((r) => r.enabled && r.id === d.staffId);
+    const existing =
+      all.find((c) => c.id === d.convId && (!d.clientPhone || c.clientPhone === d.clientPhone)) ??
+      (d.clientPhone ? all.find((c) => c.clientPhone === d.clientPhone) : undefined);
+    const lineId = greenReady(cfg) ? GREEN_LINE : route?.phoneNumberId || data.whatsappRoutes.find((r) => r.phoneNumberId)?.phoneNumberId || GREEN_LINE;
+    const id = existing?.id ?? (d.clientPhone ? `${lineId}:${d.clientPhone}` : `${MEETING_LINE}:${Date.now().toString(36)}`);
+
+    return this.withLock(id, async () => {
+      const conv =
+        (await this.db.getConversation(id)) ??
+        this.newConversation(
+          data,
+          { lineId: d.clientPhone ? lineId : MEETING_LINE, from: id.slice(id.indexOf(':') + 1), name: d.clientName, messageId: '', type: 'text', text: d.agenda },
+          false
+        );
+      if (conv.lineId === MEETING_LINE) conv.clientPhone = '';
+      if (!conv.clientName) conv.clientName = d.clientName;
+      if (route) {
+        conv.lineLabel = route.label;
+        conv.staffName = route.staffName;
+        conv.staffRole = route.staffRole;
+        conv.staffPhone = route.staffPhone;
+        conv.calendarId = route.calendarId;
+      }
+      conv.lang = d.lang;
+      if (!conv.caseDetails && (d.notes || d.agenda)) conv.caseDetails = (d.notes || d.agenda).slice(0, 1000);
+      const slot: Slot = {
+        start: new Date(startMs).toISOString(),
+        end: new Date(startMs + d.minutes * 60_000).toISOString(),
+        label: slotLabel(startMs, conv.lang),
+      };
+      const brief = { title: d.title || `Meeting with ${d.clientName}`, agenda: d.agenda, notes: d.notes };
+      const before = conv.messages.length;
+      await this.book(conv, data, slot, { manual: true, brief, quiet: !sendWhatsApp });
+      conv.approval = undefined;
+      conv.awaitingDetails = undefined;
+      await this.db.putConversation(conv);
+      if (conv.lineId !== MEETING_LINE) this.sheets.logConversation(cfg, conv);
+      const invite = conv.messages.slice(before).find((m) => m.from === 'ai');
+      const sent = Boolean(invite && invite.delivered !== false);
+      const meeting = (await this.meetings()).find((m) => m.convId === conv.id);
+      if (!meeting) throw new Error('The meeting was created but could not be loaded. Refresh the page.');
+      return { meeting, sent, problem: sendWhatsApp && !sent ? invite?.note || 'The WhatsApp message was not sent.' : undefined };
     });
   }
 
@@ -922,16 +1011,14 @@ export class Autopilot {
     conv: Conversation,
     data: TrainingData,
     slot: Slot,
-    /** lawyerAway: the lawyer declined or did not answer, so the AI receptionist handles the call alone. */
-    opts: { instant?: boolean; afterHours?: boolean; ai?: boolean; manual?: boolean; lawyerAway?: boolean } = {}
+    /** quiet: create the meeting without messaging the client. */
+    opts: { instant?: boolean; manual?: boolean; quiet?: boolean; brief?: Conversation['meetingBrief'] } = {}
   ) {
     const cfg = this.getCfg();
     const s = data.settings;
     const minutes = Math.round((Date.parse(slot.end) - Date.parse(slot.start)) / 60_000);
     const who = conv.clientName || `+${conv.clientPhone}`;
     const lang = conv.lang;
-    const receptionist = (opts.ai ?? s.zoomVoiceAgent) && recallReady(cfg);
-    let agentNote = '';
 
     try {
       let joinUrl = 'https://zoom.us/j/0000000000 (test booking: nothing was created)';
@@ -944,10 +1031,11 @@ export class Autopilot {
         }
         const meeting = await createMeeting(
           cfg,
-          `${s.firmName}: consultation with ${who}`,
+          `${s.firmName}: ${opts.brief?.title || `consultation with ${who}`}`,
           uaeLocalIso(Date.parse(slot.start)),
           minutes,
-          receptionist
+          false,
+          opts.brief?.agenda ?? ''
         );
         joinUrl = meeting.joinUrl;
         conv.zoomMeetingId = meeting.id;
@@ -960,85 +1048,55 @@ export class Autopilot {
         const calendarId = conv.calendarId || cfg.google.calendarId;
         if (googleReady(cfg) && calendarId) await createEvent(cfg, calendarId, {
           summary: `Client meeting: ${who}`,
-          description: `Booked automatically by ${s.assistantName}.\nClient: ${who}\nWhatsApp: +${conv.clientPhone}\nLine: ${conv.lineLabel}\nZoom: ${joinUrl}`,
+          description: `${opts.brief ? 'Created from the dashboard.' : `Booked automatically by ${s.assistantName}.`}\nClient: ${who}${
+            conv.clientPhone ? `\nWhatsApp: +${conv.clientPhone}` : ''
+          }\nLine: ${conv.lineLabel}\nZoom: ${joinUrl}${opts.brief?.agenda ? `\n\nAgenda:\n${opts.brief.agenda}` : ''}${
+            opts.brief?.notes ? `\n\nAbout the client:\n${opts.brief.notes}` : ''
+          }`,
           start: uaeLocalIso(Date.parse(slot.start)),
           end: uaeLocalIso(Date.parse(slot.end)),
           location: joinUrl,
         });
-        if (receptionist) {
-          try {
-            conv.recallBotId = await scheduleReceptionist(cfg, {
-              meetingUrl: joinUrl,
-              startMs: Date.parse(slot.start),
-              botName: `${s.assistantName} (AI)`,
-              instructions: receptionistInstructions(data, conv, slot.label, {
-                afterHours: opts.afterHours,
-                lawyerAway: opts.lawyerAway,
-              }),
-              convId: conv.id,
-            });
-            agentNote = 'AI receptionist booked to join the call';
-          } catch (e) {
-            await this.db.log({ level: 'warning', text: `AI receptionist not booked: ${(e as Error).message}`, convId: conv.id });
-          }
-        }
       } else {
         conv.meetingStartsAt = slot.start;
         conv.meetingEndsAt = slot.end;
         conv.zoomJoinUrl = joinUrl;
-        if (receptionist) agentNote = 'Test chat: the AI receptionist would join the call';
       }
+      conv.meetingBrief = opts.brief;
       conv.pendingSlots = undefined;
       conv.pendingSince = undefined;
       conv.status = 'booked';
-      const away = opts.lawyerAway && agentNote;
-      const intro = away
-        ? lang === 'AR'
-          ? `\n\n${conv.staffName} غير متاح للانضمام، لذلك سيتولى مساعدنا الذكي المكالمة ويأخذ تفاصيل موضوعك، ثم يتابع معك ${conv.staffName} على واتساب.`
-          : `\n\n${conv.staffName} isn't available to join, so our AI assistant will take the call and note your details, and ${conv.staffName} will follow up with you on WhatsApp.`
-        : agentNote
-        ? lang === 'AR'
-          ? `\n\nسيستقبلك مساعدنا الذكي في بداية الاجتماع ليأخذ تفاصيل موضوعك، ثم ينضم ${conv.staffName}.`
-          : `\n\nOur AI assistant will welcome you when the call starts and take the details of your matter, then ${conv.staffName} will join.`
+      const briefText = opts.brief
+        ? [opts.brief.agenda && `Agenda:\n${opts.brief.agenda}`, opts.brief.notes && `About the client:\n${opts.brief.notes}`].filter(Boolean).join('\n\n')
         : '';
+      if (opts.brief) {
+        this.push(conv, {
+          from: 'system',
+          text: `Zoom meeting created from the dashboard for ${slot.label} (UAE): ${opts.brief.title}\n${joinUrl}${briefText ? `\n\n${briefText}` : ''}`,
+        });
+      }
       const nowText = !opts.instant
         ? ''
-        : away
-        ? lang === 'AR'
-          ? `يمكنك الانضمام إلى اجتماع Zoom الآن:\n${joinUrl}${intro}`
-          : `You can join the Zoom call now:\n${joinUrl}${intro}`
         : lang === 'AR'
-        ? `يمكنك الانضمام إلى اجتماع Zoom الآن:\n${joinUrl}\n\n${
-            agentNote
-              ? opts.afterHours
-                ? 'سيستقبلك مساعدنا الذكي خلال دقيقة ليأخذ تفاصيل موضوعك. نحن خارج ساعات العمل الآن، لذلك قد لا يتمكن المحامي من الانضمام، وسيتواصل معك في أقرب وقت.'
-                : `سيستقبلك مساعدنا الذكي خلال دقيقة ليأخذ تفاصيل موضوعك، وقد أبلغنا ${conv.staffName} للانضمام.`
-              : `أبلغنا ${conv.staffName} وسينضم إليك في أقرب وقت.`
-          }`
-        : `You can join the Zoom call now:\n${joinUrl}\n\n${
-            agentNote
-              ? opts.afterHours
-                ? "Our AI assistant will welcome you within a minute and take the details of your matter. It's outside office hours, so the lawyer may not be able to join now; they will follow up with you as soon as possible."
-                : `Our AI assistant will welcome you within a minute and take the details of your matter. We have asked ${conv.staffName} to join you.`
-              : `We have asked ${conv.staffName} to join you as soon as possible.`
-          }`;
-      await this.reply(
-        conv,
-        nowText || confirmText(slot, conv.staffName, joinUrl, lang) + intro,
-        'scheduling',
-        data,
-        ['Meeting booked automatically', agentNote].filter(Boolean).join(' · ')
-      );
+        ? `يمكنك الانضمام إلى اجتماع Zoom مع فريقنا الآن:\n${joinUrl}\n\nأبلغنا فريقنا وسينضم إليك أحد أعضائه في أقرب وقت.`
+        : `You can join the Zoom call with our team now:\n${joinUrl}\n\nWe have let our team know, and a member of the team will join you as soon as possible.`;
+      if (!opts.quiet) {
+        await this.reply(
+          conv,
+          nowText || confirmText(slot, joinUrl, lang),
+          'scheduling',
+          data,
+          opts.manual ? 'Meeting created from the dashboard' : 'Meeting booked automatically'
+        );
+      }
       await this.db.log({ level: 'success', text: `Meeting booked: ${who} with ${conv.staffName}, ${slot.label}.`, convId: conv.id });
       this.sheets.logBooking(cfg, conv, slot.label, minutes, joinUrl);
       await this.tellStaff(
         conv,
         data,
-        away
-          ? `The AI receptionist is taking the Zoom call with ${who} (${slot.label}, UAE). Zoom: ${joinUrl}\nJoin if you become free; otherwise please follow up with the client afterwards.`
-          : `${opts.instant ? 'URGENT: the client asked to talk NOW. Zoom call starting' : 'New meeting booked for'} ${slot.label} (UAE). Zoom: ${joinUrl}${
-              conv.recallBotId ? '\nThe AI receptionist joins first and takes the details; join when you are ready.' : ''
-            }`
+        `${opts.instant && !opts.manual ? 'URGENT: the client asked to talk NOW. Zoom call starting' : 'New meeting booked for'} ${slot.label} (UAE). Zoom: ${joinUrl}${
+          briefText && conv.staffPhone ? `\n\n${briefText.slice(0, 1200)}` : ''
+        }`
       );
     } catch (e) {
       // Staff started this from the dashboard: show them the error instead of messaging the client.
@@ -1106,6 +1164,7 @@ export class Autopilot {
         phase,
         ai,
         summary: c.meetingSummary,
+        ...(c.meetingBrief ?? {}),
       });
     }
     return list.sort((a, b) => Date.parse(a.start) - Date.parse(b.start));
