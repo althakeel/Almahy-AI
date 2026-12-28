@@ -4,6 +4,7 @@ import { join } from 'node:path';
 import { gunzipSync, gzipSync } from 'node:zlib';
 import type { ServerConfig } from './config';
 import { downloadStateFile, imageKitReady, uploadStateFile } from './imagekit';
+import { mongoReady, readSealed, writeSealed } from './mongo';
 import type { ClientBook, ClientCheck, ClientFile, ClientRecord, Conversation } from '../src/autopilot/types';
 import type { Lang } from '../src/training/store';
 
@@ -37,9 +38,16 @@ function open(cfg: ServerConfig, sealed: string): ClientBook {
 export async function clientBook(cfg: ServerConfig, fresh = false): Promise<ClientBook> {
   const hit = cache.get(cfg.dataDir);
   if (hit && !fresh && Date.now() - hit.at < CACHE_MS) return hit.book;
-  const raw = imageKitReady(cfg)
-    ? await downloadStateFile(cfg, FILE_NAME)
-    : await readFile(join(cfg.dataDir, FILE_NAME), 'utf8').catch(() => null);
+  const older = () =>
+    imageKitReady(cfg) ? downloadStateFile(cfg, FILE_NAME) : readFile(join(cfg.dataDir, FILE_NAME), 'utf8').catch(() => null);
+  let raw: string | null;
+  if (mongoReady(cfg)) {
+    raw = await readSealed(cfg, 'client_records');
+    if (!raw) {
+      raw = await older();
+      if (raw) await writeSealed(cfg, 'client_records', raw, true);
+    }
+  } else raw = await older();
   let book = EMPTY;
   if (raw) {
     try {
@@ -60,7 +68,9 @@ export async function knownClients(cfg: ServerConfig): Promise<ClientRecord[]> {
 export async function saveClientBook(cfg: ServerConfig, clients: ClientRecord[], source: string): Promise<ClientBook> {
   const book: ClientBook = { updatedAt: new Date().toISOString(), source, clients };
   const sealed = seal(cfg, book);
-  if (imageKitReady(cfg)) {
+  if (mongoReady(cfg)) {
+    await writeSealed(cfg, 'client_records', sealed);
+  } else if (imageKitReady(cfg)) {
     await uploadStateFile(cfg, FILE_NAME, sealed);
   } else {
     await mkdir(cfg.dataDir, { recursive: true });

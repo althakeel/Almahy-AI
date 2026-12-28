@@ -1,7 +1,7 @@
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import type { Env, ServerConfig } from './config';
 import { googleReady, readConfig, recallReady, zoomReady } from './config';
-import { checkMongo, mongoReady } from './mongo';
+import { checkMongo, mongoReady, readState, seedState, writeState } from './mongo';
 import { teamGonePage, teamJoinPage, teamJoinedPage } from './teamPage';
 import { RECALL_WEBHOOK_PATH, TEAM_JOIN_PATH, teamToken, checkRecall, fromRecallWebhook, recallWebhookToken, receptionistInstructions, scheduleReceptionist } from './recall';
 import {
@@ -52,19 +52,30 @@ export type ApiHandler = ((req: IncomingMessage, res: ServerResponse, next: Next
 
 const instances = new Map<string, Autopilot>();
 
+async function imageKitState(cfg: ServerConfig, name: StateName) {
+  if (!imageKitReady(cfg)) return null;
+  const raw = await downloadStateFile(cfg, `${name}.json`);
+  if (!raw) return null;
+  const parsed = JSON.parse(raw) as { updatedAt?: string; data?: unknown };
+  if (!parsed || typeof parsed.updatedAt !== 'string' || parsed.data === undefined) return null;
+  return { updatedAt: parsed.updatedAt, data: parsed.data };
+}
+
+/** Chats, training and the activity log live in MongoDB once it is connected, and in ImageKit until then. */
 function remoteFor(getCfg: () => ServerConfig): StateRemote {
   return {
     async read(name: StateName) {
       const cfg = getCfg();
-      if (!imageKitReady(cfg)) return null;
-      const raw = await downloadStateFile(cfg, `${name}.json`);
-      if (!raw) return null;
-      const parsed = JSON.parse(raw) as { updatedAt?: string; data?: unknown };
-      if (!parsed || typeof parsed.updatedAt !== 'string' || parsed.data === undefined) return null;
-      return { updatedAt: parsed.updatedAt, data: parsed.data };
+      if (!mongoReady(cfg)) return imageKitState(cfg, name);
+      const saved = await readState(cfg, name);
+      if (saved) return saved;
+      const older = await imageKitState(cfg, name);
+      if (older) await seedState(cfg, name, older.updatedAt, older.data);
+      return older;
     },
     async write(name: StateName, updatedAt: string, data: unknown) {
       const cfg = getCfg();
+      if (mongoReady(cfg)) return writeState(cfg, name, updatedAt, data);
       if (!imageKitReady(cfg)) return;
       await uploadStateFile(cfg, `${name}.json`, JSON.stringify({ updatedAt, data }));
     },
@@ -75,7 +86,7 @@ function autopilotFor(getCfg: () => ServerConfig): Autopilot {
   const dir = getCfg().dataDir;
   let ap = instances.get(dir);
   if (!ap) {
-    const cloud = Boolean(process.env.VERCEL) && imageKitReady(getCfg());
+    const cloud = Boolean(process.env.VERCEL) && (imageKitReady(getCfg()) || mongoReady(getCfg()));
     ap = new Autopilot(getCfg, new Storage(dir, remoteFor(getCfg), cloud));
     instances.set(dir, ap);
   }

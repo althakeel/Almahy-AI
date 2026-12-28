@@ -38778,10 +38778,10 @@ var recallReady = (c) => Boolean(c.recall.apiKey);
 var import_mongodb = __toESM(require_lib3(), 1);
 var g = globalThis;
 var mongoReady = (cfg) => Boolean(cfg.mongoUri) && !cfg.mongoUri.includes("<db_password>");
-async function transcripts(cfg) {
+async function database(cfg) {
   if (g.__almahyMongo?.uri !== cfg.mongoUri) {
     void g.__almahyMongo?.client.then((c) => c.close()).catch(() => void 0);
-    const client2 = new import_mongodb.MongoClient(cfg.mongoUri, { serverSelectionTimeoutMS: 8e3, maxPoolSize: 5 }).connect();
+    const client2 = new import_mongodb.MongoClient(cfg.mongoUri, { serverSelectionTimeoutMS: 8e3, maxPoolSize: 5, ignoreUndefined: true }).connect();
     const entry = { uri: cfg.mongoUri, client: client2 };
     g.__almahyMongo = entry;
     client2.catch(() => {
@@ -38789,7 +38789,66 @@ async function transcripts(cfg) {
     });
   }
   const client = await g.__almahyMongo.client;
-  return client.db("almahy").collection("meeting_transcripts");
+  return client.db("almahy");
+}
+async function transcripts(cfg) {
+  return (await database(cfg)).collection("meeting_transcripts");
+}
+async function readState(cfg, name) {
+  try {
+    const db = await database(cfg);
+    const doc = await db.collection("dashboard_state").findOne({ _id: name });
+    if (!doc) return null;
+    if (name !== "conversations") return { updatedAt: doc.updatedAt, data: doc.data };
+    const convs = await db.collection("conversations").find().toArray();
+    return { updatedAt: doc.updatedAt, data: Object.fromEntries(convs.map(({ _id, ...c }) => [_id, c])) };
+  } catch (e) {
+    throw clean(e);
+  }
+}
+async function writeState(cfg, name, updatedAt, data) {
+  try {
+    const db = await database(cfg);
+    const state = db.collection("dashboard_state");
+    if (name !== "conversations") {
+      await state.replaceOne({ _id: name }, { updatedAt, data }, { upsert: true });
+      return;
+    }
+    const convs = db.collection("conversations");
+    const entries = Object.entries(data);
+    if (entries.length) {
+      await convs.bulkWrite(
+        entries.map(([id, c]) => ({ replaceOne: { filter: { _id: id }, replacement: { ...c }, upsert: true } })),
+        { ordered: false }
+      );
+    }
+    await convs.deleteMany({ _id: { $nin: entries.map(([id]) => id) } });
+    await state.replaceOne({ _id: name }, { updatedAt }, { upsert: true });
+  } catch (e) {
+    throw clean(e);
+  }
+}
+async function seedState(cfg, name, updatedAt, data) {
+  const db = await database(cfg);
+  if (await db.collection("dashboard_state").findOne({ _id: name })) return;
+  await writeState(cfg, name, updatedAt, data);
+}
+async function readSealed(cfg, name) {
+  try {
+    const doc = await (await database(cfg)).collection("confidential").findOne({ _id: name });
+    return doc?.sealed ?? null;
+  } catch (e) {
+    throw clean(e);
+  }
+}
+async function writeSealed(cfg, name, sealed, onlyIfMissing = false) {
+  try {
+    const col = (await database(cfg)).collection("confidential");
+    if (onlyIfMissing) await col.updateOne({ _id: name }, { $setOnInsert: { sealed, savedAt: /* @__PURE__ */ new Date() } }, { upsert: true });
+    else await col.replaceOne({ _id: name }, { sealed, savedAt: /* @__PURE__ */ new Date() }, { upsert: true });
+  } catch (e) {
+    throw clean(e);
+  }
 }
 function clean(e) {
   const msg = String(e?.message ?? e).replace(/mongodb(\+srv)?:\/\/\S+/g, "MongoDB");
@@ -43590,7 +43649,15 @@ function open(cfg, sealed) {
 async function clientBook(cfg, fresh = false) {
   const hit = cache2.get(cfg.dataDir);
   if (hit && !fresh && Date.now() - hit.at < CACHE_MS) return hit.book;
-  const raw = imageKitReady(cfg) ? await downloadStateFile(cfg, FILE_NAME) : await readFile3(join4(cfg.dataDir, FILE_NAME), "utf8").catch(() => null);
+  const older = () => imageKitReady(cfg) ? downloadStateFile(cfg, FILE_NAME) : readFile3(join4(cfg.dataDir, FILE_NAME), "utf8").catch(() => null);
+  let raw;
+  if (mongoReady(cfg)) {
+    raw = await readSealed(cfg, "client_records");
+    if (!raw) {
+      raw = await older();
+      if (raw) await writeSealed(cfg, "client_records", raw, true);
+    }
+  } else raw = await older();
   let book = EMPTY;
   if (raw) {
     try {
@@ -43608,7 +43675,9 @@ async function knownClients(cfg) {
 async function saveClientBook(cfg, clients, source) {
   const book = { updatedAt: (/* @__PURE__ */ new Date()).toISOString(), source, clients };
   const sealed = seal(cfg, book);
-  if (imageKitReady(cfg)) {
+  if (mongoReady(cfg)) {
+    await writeSealed(cfg, "client_records", sealed);
+  } else if (imageKitReady(cfg)) {
     await uploadStateFile(cfg, FILE_NAME, sealed);
   } else {
     await mkdir3(cfg.dataDir, { recursive: true });
@@ -45887,19 +45956,28 @@ ${found.text.slice(0, 700)}${link}`);
 
 // server/api.ts
 var instances = /* @__PURE__ */ new Map();
+async function imageKitState(cfg, name) {
+  if (!imageKitReady(cfg)) return null;
+  const raw = await downloadStateFile(cfg, `${name}.json`);
+  if (!raw) return null;
+  const parsed = JSON.parse(raw);
+  if (!parsed || typeof parsed.updatedAt !== "string" || parsed.data === void 0) return null;
+  return { updatedAt: parsed.updatedAt, data: parsed.data };
+}
 function remoteFor(getCfg) {
   return {
     async read(name) {
       const cfg = getCfg();
-      if (!imageKitReady(cfg)) return null;
-      const raw = await downloadStateFile(cfg, `${name}.json`);
-      if (!raw) return null;
-      const parsed = JSON.parse(raw);
-      if (!parsed || typeof parsed.updatedAt !== "string" || parsed.data === void 0) return null;
-      return { updatedAt: parsed.updatedAt, data: parsed.data };
+      if (!mongoReady(cfg)) return imageKitState(cfg, name);
+      const saved = await readState(cfg, name);
+      if (saved) return saved;
+      const older = await imageKitState(cfg, name);
+      if (older) await seedState(cfg, name, older.updatedAt, older.data);
+      return older;
     },
     async write(name, updatedAt, data) {
       const cfg = getCfg();
+      if (mongoReady(cfg)) return writeState(cfg, name, updatedAt, data);
       if (!imageKitReady(cfg)) return;
       await uploadStateFile(cfg, `${name}.json`, JSON.stringify({ updatedAt, data }));
     }
@@ -45909,7 +45987,7 @@ function autopilotFor(getCfg) {
   const dir = getCfg().dataDir;
   let ap = instances.get(dir);
   if (!ap) {
-    const cloud = Boolean(process.env.VERCEL) && imageKitReady(getCfg());
+    const cloud = Boolean(process.env.VERCEL) && (imageKitReady(getCfg()) || mongoReady(getCfg()));
     ap = new Autopilot(getCfg, new Storage(dir, remoteFor(getCfg), cloud));
     instances.set(dir, ap);
   }

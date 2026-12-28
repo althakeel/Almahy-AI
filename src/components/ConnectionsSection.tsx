@@ -534,8 +534,8 @@ function MongoCard({ fields, onFields }: { fields: ConnectionField[]; onFields: 
             <Database size={20} />
           </span>
           <div>
-            <h2 className="font-bold text-slate-900">Meeting transcripts (MongoDB)</h2>
-            <p className="text-xs text-slate-500">Zoom meeting transcripts and notes are saved in MongoDB.</p>
+            <h2 className="font-bold text-slate-900">Database (MongoDB)</h2>
+            <p className="text-xs text-slate-500">Chats, training, the activity log, client records and meeting transcripts are saved in MongoDB.</p>
           </div>
         </div>
         <StatusPill state={state} />
