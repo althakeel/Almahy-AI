@@ -2,7 +2,14 @@ import type { IncomingMessage, ServerResponse } from 'node:http';
 import type { Env, ServerConfig } from './config';
 import { googleReady, readConfig, recallReady, zoomReady } from './config';
 import { checkRecall, receptionistInstructions, scheduleReceptionist } from './recall';
-import { describeConnections, savedConnections, updateConnections } from './connections';
+import {
+  describeConnections,
+  openConnections,
+  restoreConnections,
+  savedConnections,
+  sealConnections,
+  updateConnections,
+} from './connections';
 import { uaeLocalIso } from './booking';
 import { clientIp, rateLimiter, readJson, readRawBody, safeEqual, sendJson, sendText } from './http';
 import {
@@ -12,7 +19,15 @@ import {
   relevanceBaseUrl,
 } from './providers';
 import { lineInfo, parseWebhook, verifySignature } from './whatsapp';
-import { greenReady, greenState, startGreenListener } from './greenapi';
+import {
+  GREEN_WEBHOOK_PATH,
+  fromGreenWebhook,
+  greenReady,
+  greenState,
+  greenWebhookToken,
+  setGreenWebhook,
+  startGreenListener,
+} from './greenapi';
 import { checkImageKit, downloadStateFile, imageKitReady, uploadStateFile } from './imagekit';
 import { accessToken as googleToken, busyTimes } from './google';
 import { addSampleRows, readTrainingRows, setupSheet, sheetReady } from './sheets';
@@ -53,7 +68,8 @@ function autopilotFor(getCfg: () => ServerConfig): Autopilot {
   const dir = getCfg().dataDir;
   let ap = instances.get(dir);
   if (!ap) {
-    ap = new Autopilot(getCfg, new Storage(dir, remoteFor(getCfg)));
+    const cloud = Boolean(process.env.VERCEL) && imageKitReady(getCfg());
+    ap = new Autopilot(getCfg, new Storage(dir, remoteFor(getCfg), cloud));
     instances.set(dir, ap);
   }
   return ap;
@@ -118,8 +134,59 @@ function configFrom(env: Env): ServerConfig {
   return readConfig({ ...env, ...savedConnections(base.dataDir) });
 }
 
+const CLOUD_CONNECTIONS = 'connections.enc.json';
+
+/** On Vercel the disk is temporary, so keys saved from the Connections page are kept encrypted in ImageKit. */
+function cloudConnections(getEnv: () => Env) {
+  let loadedAt = 0;
+  let loading: Promise<void> | null = null;
+  const host = () => readConfig(getEnv());
+  const enabled = () => Boolean(process.env.VERCEL) && imageKitReady(host());
+  return {
+    async load(force = false) {
+      if (!enabled()) return;
+      if (!force && Date.now() - loadedAt < 10_000) return;
+      loading ??= (async () => {
+        const base = host();
+        const sealed = await downloadStateFile(base, CLOUD_CONNECTIONS);
+        let values: Record<string, string> = {};
+        if (sealed) {
+          try {
+            values = openConnections(base.imagekit.privateKey, sealed);
+          } catch {
+            // The ImageKit key changed, so the old saved keys can no longer be opened.
+          }
+        }
+        restoreConnections(base.dataDir, values);
+        loadedAt = Date.now();
+      })().finally(() => {
+        loading = null;
+      });
+      await loading;
+    },
+    async save() {
+      if (!enabled()) return;
+      const base = host();
+      await uploadStateFile(base, CLOUD_CONNECTIONS, sealConnections(base.imagekit.privateKey, savedConnections(base.dataDir)));
+      loadedAt = Date.now();
+    },
+  };
+}
+
+/** The public address Green API should call. Preview deployments never take over WhatsApp. */
+function liveOrigin(cfg: ServerConfig, req: IncomingMessage): string {
+  if (!process.env.VERCEL || process.env.VERCEL_ENV !== 'production') return '';
+  if (cfg.publicUrl) return cfg.publicUrl;
+  const host = String(req.headers['x-forwarded-host'] || req.headers.host || '').split(',')[0].trim();
+  if (/^[a-z0-9.-]+$/i.test(host) && !host.endsWith('.vercel.app')) return `https://${host}`;
+  const domain = process.env.VERCEL_PROJECT_PRODUCTION_URL;
+  return domain ? `https://${domain}` : '';
+}
+
 export function createApiHandler(getEnv: () => Env): ApiHandler {
   const getConfig = () => configFrom(getEnv());
+  const sharedKeys = cloudConnections(getEnv);
+  let webhookQueue: Promise<unknown> = Promise.resolve();
   const loginLimit = rateLimiter(10);
   const apiLimit = rateLimiter(300);
   const chatLimit = rateLimiter(60);
@@ -164,10 +231,48 @@ export function createApiHandler(getEnv: () => Env): ApiHandler {
     const path = url.pathname;
     if (!path.startsWith('/api/') && !path.startsWith('/webhook/')) return next();
 
+    try {
+      await sharedKeys.load();
+    } catch {
+      return sendJson(res, 503, { error: 'Connection settings could not be loaded. Please try again.' });
+    }
     const cfg = getConfig();
     const ap = autopilotFor(getConfig);
     const method = req.method ?? 'GET';
     const ip = clientIp(req);
+
+    /* Green API webhook: the live site answers WhatsApp without the office computer. */
+
+    if (path === GREEN_WEBHOOK_PATH) {
+      if (method !== 'POST') return sendText(res, 405, 'Method not allowed.');
+      if (!greenReady(cfg)) return sendText(res, 503, 'Not configured.');
+      const auth = String(req.headers.authorization ?? '').replace(/^Bearer\s+/i, '').trim();
+      if (!safeEqual(auth, greenWebhookToken(cfg))) return sendText(res, 401, 'Unauthorized.');
+      let payload: unknown;
+      try {
+        payload = await readJson(req, 2_000_000);
+      } catch {
+        return sendText(res, 200, 'Ignored.');
+      }
+      const msg = fromGreenWebhook(cfg, payload);
+      if (!msg) return sendText(res, 200, 'OK');
+      // Green API waits up to three minutes, so the reply is finished before this request ends.
+      const job = webhookQueue.then(async () => {
+        await ap.db.refresh();
+        await ap.expireApprovals().catch(() => undefined);
+        await ap.handleIncoming(msg);
+        await ap.db.flush();
+      });
+      webhookQueue = job.catch(() => undefined);
+      try {
+        await job;
+      } catch (e) {
+        await ap.db.log({ level: 'error', text: `Could not process a WhatsApp message: ${(e as Error).message}` }).catch(() => undefined);
+        // Green API sends it again in a minute; a message already recorded is not answered twice.
+        return sendText(res, 503, 'Try again.');
+      }
+      return sendText(res, 200, 'OK');
+    }
 
     /* WhatsApp webhook (called by Meta, protected by the verify token and the app secret signature) */
 
@@ -349,8 +454,20 @@ export function createApiHandler(getEnv: () => Env): ApiHandler {
         if (method === 'PUT') {
           const b = await readJson<{ values?: unknown }>(req, 100_000);
           if (!b.values || typeof b.values !== 'object') return sendJson(res, 400, { error: 'Nothing to save.' });
+          await sharedKeys.load(true);
           updateConnections(cfg.dataDir, b.values as Record<string, unknown>);
+          await sharedKeys.save();
           await ap.db.log({ level: 'info', text: `Connection settings updated: ${Object.keys(b.values).join(', ')}.` });
+          const next = getConfig();
+          const origin = liveOrigin(next, req);
+          if (origin && greenReady(next) && Object.keys(b.values).some((k) => k.startsWith('GREENAPI_'))) {
+            try {
+              await setGreenWebhook(next, origin, true);
+              await ap.db.log({ level: 'info', text: 'Green API connected: new WhatsApp messages are answered by the live website.' });
+            } catch (e) {
+              await ap.db.log({ level: 'warning', text: `Green API webhook was not set: ${(e as Error).message}` });
+            }
+          }
           return sendJson(res, 200, { fields: describeConnections(getEnv(), cfg.dataDir) });
         }
       }
@@ -520,6 +637,12 @@ export function createApiHandler(getEnv: () => Env): ApiHandler {
         try {
           const { state, phone } = await greenState(cfg);
           if (state === 'authorized') {
+            const origin = liveOrigin(cfg, req);
+            if (origin) {
+              await setGreenWebhook(cfg, origin).catch((e: Error) =>
+                ap.db.log({ level: 'warning', text: `Green API webhook was not set: ${e.message}` })
+              );
+            }
             return sendJson(res, 200, {
               ok: true,
               detail: `Connected${phone ? `: WhatsApp +${phone} is linked` : ''}. New messages are answered within seconds.`,
@@ -549,6 +672,7 @@ export function createApiHandler(getEnv: () => Env): ApiHandler {
       /* Autopilot */
 
       if (path === '/api/autopilot/status' && method === 'GET') {
+        if (process.env.VERCEL) await ap.expireApprovals().catch(() => undefined);
         const t = await ap.db.getTraining();
         const data = withDefaults(t.data);
         const convs = (await ap.db.listConversations()).filter((c) => !c.test);

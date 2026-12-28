@@ -37,8 +37,11 @@ export class Storage {
   private metaLoaded = false;
   private pulledAt = 0;
   private pulling: Promise<void> | null = null;
+  private failed = new Set<StateName>();
+  private deleted = new Set<string>();
 
-  constructor(private dir: string, private remote?: StateRemote) {}
+  /** `cloud`: the shared copy is the only lasting one, so it is never replaced by an empty local file. */
+  constructor(private dir: string, private remote?: StateRemote, private cloud = false) {}
 
   private file(name: keyof Files) {
     return join(this.dir, `${name}.json`);
@@ -80,13 +83,14 @@ export class Storage {
     this.pulling = (async () => {
       await this.loadMeta();
       const names: StateName[] = ['training', 'conversations', 'activity'];
-      for (const name of names) {
+      await Promise.all(names.map(async (name) => {
         try {
           const remote = await this.remote!.read(name);
-          if (!remote?.updatedAt) continue;
+          this.failed.delete(name);
+          if (!remote?.updatedAt) return;
           const localAt = this.meta[name] || '';
           const exists = this.cache[name] !== undefined || (await this.fileExists(name));
-          if (exists && (!localAt || remote.updatedAt <= localAt)) continue;
+          if (exists && (!localAt || remote.updatedAt <= localAt)) return;
           if (name === 'training') this.cache.training = remote.data as TrainingFile;
           else if (name === 'conversations') this.cache.conversations = remote.data as Record<string, Conversation>;
           else this.cache.activity = remote.data as ActivityEntry[];
@@ -95,14 +99,29 @@ export class Storage {
           this.meta[name] = remote.updatedAt;
         } catch {
           // The office copy stays in use when the shared file cannot be read.
+          this.failed.add(name);
         }
-      }
+      }));
       await this.saveMeta().catch(() => undefined);
       this.pulledAt = Date.now();
     })().finally(() => {
       this.pulling = null;
     });
     return this.pulling;
+  }
+
+  /** Reads the latest shared copy now. Throws when it cannot be read. */
+  async refresh(): Promise<void> {
+    if (!this.remote) return;
+    if (this.pulling) await this.pulling;
+    this.pulledAt = 0;
+    await this.pullRemote();
+    if (this.failed.size) throw new Error('The shared dashboard data could not be read.');
+  }
+
+  /** Waits for queued saves, so a short-lived server does not stop halfway through one. */
+  async flush(): Promise<void> {
+    await Promise.all([...this.writing.values()]);
   }
 
   /** Uploads the current office files once, so the live dashboard can show the same chats. */
@@ -112,6 +131,8 @@ export class Storage {
     const names: StateName[] = ['training', 'conversations', 'activity'];
     for (const name of names) {
       const data = await this.load(name);
+      // Without a successful read, uploading could replace newer chats saved by the live site.
+      if (this.failed.has(name)) continue;
       const updatedAt = new Date().toISOString();
       this.meta[name] = updatedAt;
       await this.remote.write(name, updatedAt, data).catch(() => undefined);
@@ -122,6 +143,10 @@ export class Storage {
   private async load<K extends keyof Files>(name: K): Promise<Files[K]> {
     await this.pullRemote();
     if (this.cache[name] !== undefined) return this.cache[name] as Files[K];
+    if (this.cloud && this.failed.has(name)) {
+      this.pulledAt = 0;
+      throw new Error('The shared dashboard data could not be read. Please try again.');
+    }
     try {
       const raw = await readFile(this.file(name), 'utf8');
       this.cache[name] = JSON.parse(raw) as Files[K];
@@ -143,13 +168,38 @@ export class Storage {
     });
     const saved = next.then(async () => {
       if (!this.remote) return;
+      if (this.cloud) await this.mergeRemote(name);
       const updatedAt = new Date().toISOString();
       this.meta[name] = updatedAt;
       await this.saveMeta().catch(() => undefined);
-      await this.remote.write(name, updatedAt, this.cache[name]).catch(() => undefined);
+      const upload = this.remote.write(name, updatedAt, this.cache[name]);
+      await (this.cloud ? upload : upload.catch(() => undefined));
     });
     this.writing.set(name, saved.catch(() => undefined));
     return saved;
+  }
+
+  /** Keeps chats and log entries that another copy of the live server saved in the meantime. */
+  private async mergeRemote(name: StateName): Promise<void> {
+    if (!this.remote || name === 'training') return;
+    const remote = await this.remote.read(name);
+    if (!remote?.updatedAt || remote.updatedAt <= (this.meta[name] || '')) return;
+    if (name === 'conversations') {
+      const mine = (this.cache.conversations ??= {});
+      for (const [id, theirs] of Object.entries(remote.data as Record<string, Conversation>)) {
+        if (this.deleted.has(id)) continue;
+        const own = mine[id];
+        if (!own || theirs.lastAt > own.lastAt) mine[id] = theirs;
+      }
+    } else {
+      const mine = (this.cache.activity ??= []);
+      const have = new Set(mine.map((e) => e.id));
+      const extra = (remote.data as ActivityEntry[]).filter((e) => !have.has(e.id));
+      if (extra.length) {
+        const merged = [...mine, ...extra].sort((a, b) => b.at.localeCompare(a.at)).slice(0, MAX_ACTIVITY);
+        mine.splice(0, mine.length, ...merged);
+      }
+    }
   }
 
   /* Training */
@@ -186,12 +236,14 @@ export class Storage {
     const all = await this.load('conversations');
     if (conv.messages.length > MAX_MESSAGES) conv.messages = conv.messages.slice(-MAX_MESSAGES);
     if (conv.seenIds.length > 50) conv.seenIds = conv.seenIds.slice(-50);
+    this.deleted.delete(conv.id);
     all[conv.id] = conv;
     await this.save('conversations');
   }
 
   async deleteConversation(id: string): Promise<void> {
     const all = await this.load('conversations');
+    this.deleted.add(id);
     delete all[id];
     await this.save('conversations');
   }

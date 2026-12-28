@@ -1,3 +1,4 @@
+import { createCipheriv, createDecipheriv, createHash, randomBytes } from 'node:crypto';
 import { chmodSync, mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import type { Env } from './config';
@@ -88,6 +89,37 @@ export function updateConnections(dataDir: string, values: Record<string, unknow
     /* not supported on this file system */
   }
   cache.set(dataDir, next);
+}
+
+/** Replaces the keys held in memory with a copy restored from shared storage. */
+export function restoreConnections(dataDir: string, values: Record<string, unknown>): void {
+  const next: Record<string, string> = {};
+  for (const [k, v] of Object.entries(values)) {
+    if (k in CONNECTION_KEYS && typeof v === 'string' && v.trim()) next[k] = v.trim();
+  }
+  cache.set(dataDir, next);
+}
+
+const sealKey = (secret: string) => createHash('sha256').update(`almahy-connections:${secret}`).digest();
+
+/** Encrypts saved keys so they can live in shared storage on hosts without a permanent disk. */
+export function sealConnections(secret: string, values: Record<string, string>): string {
+  const iv = randomBytes(12);
+  const cipher = createCipheriv('aes-256-gcm', sealKey(secret), iv);
+  const body = Buffer.concat([cipher.update(JSON.stringify(values), 'utf8'), cipher.final()]);
+  return JSON.stringify({
+    iv: iv.toString('base64'),
+    tag: cipher.getAuthTag().toString('base64'),
+    body: body.toString('base64'),
+  });
+}
+
+export function openConnections(secret: string, sealed: string): Record<string, string> {
+  const { iv, tag, body } = JSON.parse(sealed) as { iv: string; tag: string; body: string };
+  const decipher = createDecipheriv('aes-256-gcm', sealKey(secret), Buffer.from(iv, 'base64'));
+  decipher.setAuthTag(Buffer.from(tag, 'base64'));
+  const plain = Buffer.concat([decipher.update(Buffer.from(body, 'base64')), decipher.final()]);
+  return JSON.parse(plain.toString('utf8')) as Record<string, string>;
 }
 
 export function describeConnections(env: Env, dataDir: string): ConnectionField[] {

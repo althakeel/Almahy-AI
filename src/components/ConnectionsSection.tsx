@@ -517,7 +517,7 @@ const GREEN_STEPS: React.ReactNode[] = [
     <strong>Save and test</strong>.
   </>,
   <>
-    Keep this dashboard running: it answers each message within seconds, with the training from Train AI, and shows every chat in the Inbox.
+    Save the keys on the live website so WhatsApp is answered there, even when this computer is off. Every chat shows in the Inbox.
   </>,
 ];
 

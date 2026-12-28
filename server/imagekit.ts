@@ -43,12 +43,12 @@ export async function uploadImageKit(
   return { fileId: body.fileId, filePath: body.filePath };
 }
 
-function signedUrl(cfg: ServerConfig, filePath: string, expireSeconds = 300): string {
+function signedUrl(cfg: ServerConfig, filePath: string, expireSeconds = 300, query = ''): string {
   const endpoint = `${endpointOf(cfg.imagekit.urlEndpoint)}/`;
-  const path = filePath.replace(/^\/+/, '');
+  const path = filePath.replace(/^\/+/, '') + (query ? `?${query}` : '');
   const expiry = Math.floor(Date.now() / 1000) + expireSeconds;
   const signature = createHmac('sha1', cfg.imagekit.privateKey).update(`${path}${expiry}`).digest('hex');
-  return `${endpoint}${path}?ik-t=${expiry}&ik-s=${signature}`;
+  return `${endpoint}${path}${query ? '&' : '?'}ik-t=${expiry}&ik-s=${signature}`;
 }
 
 export async function downloadImageKit(cfg: ServerConfig, filePath: string): Promise<Buffer> {
@@ -82,7 +82,12 @@ export async function uploadStateFile(cfg: ServerConfig, name: string, body: str
 
 /** Reads one private dashboard file. Missing files return null. */
 export async function downloadStateFile(cfg: ServerConfig, name: string): Promise<string | null> {
-  const r = await fetch(signedUrl(cfg, `${STATE_FOLDER}/${name}`), { signal: AbortSignal.timeout(30_000) });
+  // A fresh query value keeps the CDN from serving an older copy of a file that was just replaced.
+  const fresh = `v=${Date.now().toString(36)}${Math.random().toString(36).slice(2, 8)}`;
+  const r = await fetch(signedUrl(cfg, `${STATE_FOLDER}/${name}`, 300, fresh), {
+    cache: 'no-store',
+    signal: AbortSignal.timeout(30_000),
+  });
   if (r.status === 404) return null;
   if (!r.ok) throw new Error(`ImageKit could not open the dashboard file (${r.status}).`);
   return r.text();

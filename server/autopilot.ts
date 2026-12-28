@@ -5,7 +5,7 @@ import { Storage } from './storage';
 import { callProvider, providerReady } from './providers';
 import { downloadIncoming, lineReady, markRead, notifyStaff, sendFile, sendText } from './whatsapp';
 import { readChatFile, saveChatFile } from './chatFiles';
-import { GREEN_LINE, greenAllow } from './greenapi';
+import { GREEN_LINE, GREEN_PER_CHAT_HOUR, greenAllow } from './greenapi';
 import { busyTimes, createEvent } from './google';
 import { createMeeting, meetingSummary } from './zoom';
 import {
@@ -57,6 +57,15 @@ const SUMMARY_RETRY_MS = 10 * 60_000;
 const SUMMARY_GIVE_UP_MS = 48 * 3600_000;
 const mid = () => `m-${Date.now().toString(36)}${Math.random().toString(36).slice(2, 7)}`;
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
+
+/** The per-chat safety limit, counted from saved messages so it also holds on the live website. */
+function recentReplyLimit(conv: Conversation): string {
+  const hourAgo = Date.now() - 3600_000;
+  const sent = conv.messages.filter((m) => m.from === 'ai' && m.delivered !== false && Date.parse(m.at) > hourAgo).length;
+  return sent >= GREEN_PER_CHAT_HOUR
+    ? `this chat got ${GREEN_PER_CHAT_HOUR} automatic replies in the last hour (possibly an automated sender)`
+    : '';
+}
 
 /** "Yes" / "sure" right after we asked whether they would like to book a meeting or call. */
 function acceptsMeetingOffer(conv: Conversation, text: string): boolean {
@@ -255,7 +264,7 @@ export class Autopilot {
     let failure = '';
     if (!conv.test) {
       const green = conv.lineId === GREEN_LINE;
-      const held = green ? greenAllow(conv.clientPhone) : '';
+      const held = green ? greenAllow(conv.clientPhone) || recentReplyLimit(conv) : '';
       const delay = Math.max(0, Math.min(30, data.settings.replyDelaySec || 0));
       const waitMs = delay * 1000;
       if (!held && waitMs) await sleep(waitMs);
@@ -573,8 +582,29 @@ export class Autopilot {
       return;
     }
 
+    // A later hello or "how are you" should follow the conversation, not repeat the first welcome.
+    if (local.kind === 'greeting') {
+      if (aiReady && !isFirst) {
+        try {
+          const d = await askAi();
+          if (d.kind === 'ai') {
+            await this.reply(conv, d.reply, 'ai', data);
+            return;
+          }
+        } catch (e) {
+          await this.db.log({
+            level: 'warning',
+            text: `AI unavailable, answered from the message itself: ${(e as Error).message}`,
+            convId: conv.id,
+          });
+        }
+      }
+      await this.reply(conv, local.reply, 'greeting', data);
+      return;
+    }
+
     // A taught answer is already ready. Send it now instead of waiting for the model to rewrite it.
-    if (local.kind === 'greeting' || local.kind === 'qa' || local.kind === 'document') {
+    if (local.kind === 'qa' || local.kind === 'document') {
       await this.reply(conv, local.reply, local.kind, data);
       return;
     }
@@ -1261,7 +1291,7 @@ export class Autopilot {
   async markSeen(convId: string) {
     return this.withLock(convId, async () => {
       const conv = await this.db.getConversation(convId);
-      if (!conv) return;
+      if (!conv?.unread) return;
       conv.unread = 0;
       await this.db.putConversation(conv);
     });

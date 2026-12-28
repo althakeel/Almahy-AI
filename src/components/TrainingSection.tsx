@@ -2086,11 +2086,12 @@ const TestTab: React.FC<{
       const needsAi =
         store.data.settings.aiEnabled &&
         local.kind !== 'escalated' &&
-        local.kind !== 'greeting';
+        (local.kind !== 'greeting' || !isFirst);
 
       if (needsAi) {
         try {
-          decision = await askAssistantAi(t, history, store.data, isFirst, local);
+          const aiDecision = await askAssistantAi(t, history, store.data, isFirst, local);
+          decision = local.kind === 'greeting' && aiDecision.kind !== 'ai' ? local : aiDecision;
         } catch (e) {
           decision = {
             ...local,

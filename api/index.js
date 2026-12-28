@@ -2403,6 +2403,7 @@ async function scheduleReceptionist(cfg, opts) {
 }
 
 // server/connections.ts
+import { createCipheriv, createDecipheriv, createHash, randomBytes } from "node:crypto";
 import { chmodSync, mkdirSync, readFileSync, renameSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 var CONNECTION_KEYS = {
@@ -2472,6 +2473,31 @@ function updateConnections(dataDir, values) {
   } catch {
   }
   cache.set(dataDir, next);
+}
+function restoreConnections(dataDir, values) {
+  const next = {};
+  for (const [k, v] of Object.entries(values)) {
+    if (k in CONNECTION_KEYS && typeof v === "string" && v.trim()) next[k] = v.trim();
+  }
+  cache.set(dataDir, next);
+}
+var sealKey = (secret) => createHash("sha256").update(`almahy-connections:${secret}`).digest();
+function sealConnections(secret, values) {
+  const iv = randomBytes(12);
+  const cipher = createCipheriv("aes-256-gcm", sealKey(secret), iv);
+  const body = Buffer.concat([cipher.update(JSON.stringify(values), "utf8"), cipher.final()]);
+  return JSON.stringify({
+    iv: iv.toString("base64"),
+    tag: cipher.getAuthTag().toString("base64"),
+    body: body.toString("base64")
+  });
+}
+function openConnections(secret, sealed) {
+  const { iv, tag, body } = JSON.parse(sealed);
+  const decipher = createDecipheriv("aes-256-gcm", sealKey(secret), Buffer.from(iv, "base64"));
+  decipher.setAuthTag(Buffer.from(tag, "base64"));
+  const plain = Buffer.concat([decipher.update(Buffer.from(body, "base64")), decipher.final()]);
+  return JSON.parse(plain.toString("utf8"));
 }
 function describeConnections(env, dataDir) {
   const saved = savedConnections(dataDir);
@@ -2643,7 +2669,7 @@ If you need to change the time, just let us know.`;
 }
 
 // server/http.ts
-import { createHash, timingSafeEqual } from "node:crypto";
+import { createHash as createHash2, timingSafeEqual } from "node:crypto";
 function sendJson(res, status, body) {
   res.statusCode = status;
   res.setHeader("Content-Type", "application/json; charset=utf-8");
@@ -2683,8 +2709,8 @@ async function readJson(req, limit) {
   return raw ? JSON.parse(raw) : {};
 }
 function safeEqual(a, b) {
-  const ha = createHash("sha256").update(a).digest();
-  const hb = createHash("sha256").update(b).digest();
+  const ha = createHash2("sha256").update(a).digest();
+  const hb = createHash2("sha256").update(b).digest();
   return timingSafeEqual(ha, hb);
 }
 function rateLimiter(max) {
@@ -2821,6 +2847,9 @@ async function callProvider(cfg, provider, model, messages, agentId) {
 }
 
 // server/whatsapp.ts
+import { createHmac as createHmac3 } from "node:crypto";
+
+// server/greenapi.ts
 import { createHmac as createHmac2 } from "node:crypto";
 
 // server/chatFiles.ts
@@ -2860,12 +2889,12 @@ async function uploadImageKit(cfg, bytes, mime, name) {
   if (!body.fileId || !body.filePath) throw new Error("ImageKit upload did not return a file id.");
   return { fileId: body.fileId, filePath: body.filePath };
 }
-function signedUrl(cfg, filePath, expireSeconds = 300) {
+function signedUrl(cfg, filePath, expireSeconds = 300, query = "") {
   const endpoint = `${endpointOf(cfg.imagekit.urlEndpoint)}/`;
-  const path = filePath.replace(/^\/+/, "");
+  const path = filePath.replace(/^\/+/, "") + (query ? `?${query}` : "");
   const expiry = Math.floor(Date.now() / 1e3) + expireSeconds;
   const signature = createHmac("sha1", cfg.imagekit.privateKey).update(`${path}${expiry}`).digest("hex");
-  return `${endpoint}${path}?ik-t=${expiry}&ik-s=${signature}`;
+  return `${endpoint}${path}${query ? "&" : "?"}ik-t=${expiry}&ik-s=${signature}`;
 }
 async function downloadImageKit(cfg, filePath) {
   const r = await fetch(signedUrl(cfg, filePath), { signal: AbortSignal.timeout(6e4) });
@@ -2893,7 +2922,11 @@ async function uploadStateFile(cfg, name, body) {
   }
 }
 async function downloadStateFile(cfg, name) {
-  const r = await fetch(signedUrl(cfg, `${STATE_FOLDER}/${name}`), { signal: AbortSignal.timeout(3e4) });
+  const fresh = `v=${Date.now().toString(36)}${Math.random().toString(36).slice(2, 8)}`;
+  const r = await fetch(signedUrl(cfg, `${STATE_FOLDER}/${name}`, 300, fresh), {
+    cache: "no-store",
+    signal: AbortSignal.timeout(3e4)
+  });
   if (r.status === 404) return null;
   if (!r.ok) throw new Error(`ImageKit could not open the dashboard file (${r.status}).`);
   return r.text();
@@ -2987,6 +3020,7 @@ async function green(cfg, method, opts = {}) {
   return text ? JSON.parse(text) : null;
 }
 var LIMITS = { perChatHour: 100, newChatsHour: 30, totalHour: 100 };
+var GREEN_PER_CHAT_HOUR = LIMITS.perChatHour;
 var g = globalThis;
 var sentLog = () => g.__almahyGreenSent ??= [];
 var sentIds = () => g.__almahyGreenSentIds ??= /* @__PURE__ */ new Set();
@@ -3063,13 +3097,38 @@ async function greenState(cfg) {
   }
   return { state: s?.stateInstance ?? "unknown", phone };
 }
+var GREEN_WEBHOOK_PATH = "/webhook/greenapi";
+function greenWebhookToken(cfg) {
+  return createHmac2("sha256", cfg.greenApi.token).update(`almahy-webhook:${cfg.greenApi.idInstance}`).digest("hex");
+}
+async function setGreenWebhook(cfg, origin, force = false) {
+  const webhookUrl = `${origin.replace(/\/+$/, "")}${GREEN_WEBHOOK_PATH}`;
+  const webhookUrlToken = `Bearer ${greenWebhookToken(cfg)}`;
+  if (!force) {
+    const s = await green(cfg, "getSettings");
+    const sameToken = !s?.webhookUrlToken || s.webhookUrlToken.endsWith(greenWebhookToken(cfg));
+    if (s?.webhookUrl?.endsWith(GREEN_WEBHOOK_PATH) && sameToken && s?.incomingWebhook === "yes") return;
+  }
+  await green(cfg, "setSettings", { body: { webhookUrl, webhookUrlToken, incomingWebhook: "yes" } });
+}
 async function prepare(cfg) {
   const s = await green(cfg, "getSettings");
   g.__almahyGreenMe = (s?.wid ?? "").replace(/@.*$/, "");
-  if (!s?.webhookUrl && s?.incomingWebhook === "yes") return;
+  if (s?.webhookUrl?.endsWith(GREEN_WEBHOOK_PATH)) return false;
+  if (!s?.webhookUrl && s?.incomingWebhook === "yes") return true;
   await green(cfg, "setSettings", { body: { webhookUrl: "", incomingWebhook: "yes" } });
+  return true;
 }
 var MAX_AGE_SEC = 15 * 60;
+function fromGreenWebhook(cfg, payload) {
+  const body = payload;
+  if (!body || typeof body !== "object") return null;
+  const instance = body.instanceData?.idInstance;
+  if (instance !== void 0 && String(instance) !== cfg.greenApi.idInstance) return null;
+  const wid = body.instanceData?.wid;
+  if (wid) g.__almahyGreenMe = wid.replace(/@.*$/, "");
+  return toIncoming({ receiptId: 0, body });
+}
 function toIncoming(n) {
   const b = n.body;
   if (b?.typeWebhook !== "incomingMessageReceived" || !b.idMessage) return null;
@@ -3148,7 +3207,13 @@ function startGreenListener(getCfg, onMessage, log) {
       const account = `${cfg.greenApi.apiUrl}|${cfg.greenApi.idInstance}`;
       try {
         if (prepared !== account) {
-          await prepare(cfg);
+          if (!await prepare(cfg)) {
+            const note = "WhatsApp messages are answered by the live website.";
+            if (lastError !== note) log("info", note);
+            lastError = note;
+            await sleep(6e4);
+            continue;
+          }
           prepared = account;
           log("info", "Green API connected: new WhatsApp messages are answered as they arrive.");
         }
@@ -3180,7 +3245,7 @@ function startGreenListener(getCfg, onMessage, log) {
 var lineReady = (cfg, lineId) => lineId === GREEN_LINE ? greenReady(cfg) : Boolean(cfg.whatsapp.token);
 function verifySignature(cfg, raw, header) {
   if (!cfg.whatsapp.appSecret || !header) return false;
-  const expected = "sha256=" + createHmac2("sha256", cfg.whatsapp.appSecret).update(raw).digest("hex");
+  const expected = "sha256=" + createHmac3("sha256", cfg.whatsapp.appSecret).update(raw).digest("hex");
   return safeEqual(expected, header);
 }
 function parseWebhook(body) {
@@ -4991,9 +5056,22 @@ function pickVariant(options, seed) {
   return options[h % options.length];
 }
 var GREETING_PATTERNS = [
-  /^(hi+|hii+|hello+|helo+|hey+|hai|good\s*(morning|afternoon|evening)|greetings|how\s+are\s+you|who\s+are\s+you|are\s+you\s+there|namaskaram|namaste|salam(\s*alaikum)?|(assalamu?|asalam(u)?|assalam)\s*(alaikum|alaykum|aleykum)|marhaba+|mrhba|ahlan(\s*wa\s*sahlan)?|kifak|kifek|keef\s*halak)(\s+(sir|madam|mam|team|bro|bhai|habibi|chetta|chechi|brother))?[!.?,\s]*$/i,
-  /^(مرحبا+|اهلا+|أهلا+|هلا+|هاي|هلو|السلام\s*عليكم|سلام\s*عليكم|صباح\s*الخير|مساء\s*الخير|كيف\s*حالك|مين\s*معي|من\s*معي)[!.؟،,\s]*$/i
+  /^(hi+|hii+|hello+|helo+|hey+|hai|good\s*(morning|afternoon|evening)|greetings|namaskaram|namaste|salam(\s*alaikum)?|(assalamu?|asalam(u)?|assalam)\s*(alaikum|alaykum|aleykum)|marhaba+|mrhba|ahlan(\s*wa\s*sahlan)?)(\s+(sir|madam|mam|team|bro|bhai|habibi|chetta|chechi|brother))?[!.?,\s]*$/i,
+  /^(مرحبا+|اهلا+|أهلا+|هلا+|هاي|هلو|السلام\s*عليكم|سلام\s*عليكم|صباح\s*الخير|مساء\s*الخير)[!.؟،,\s]*$/i
 ];
+function smallTalkReply(message, lang, firmName) {
+  const text = message.trim();
+  if (/^(how\s*(are|r)\s*(you|u)(\s*doing)?|how'?s\s*it\s*going|kifak|kifek|keef\s*halak)(\s+(sir|madam|mam))?[!.?,\s]*$/i.test(text) || /^(كيف\s*حالك|كيفك|شلونك)[!.؟،,\s]*$/i.test(text)) {
+    return lang === "AR" ? "\u0628\u062E\u064A\u0631\u060C \u0634\u0643\u0631\u0627\u064B \u0644\u0643. \u0643\u064A\u0641 \u064A\u0645\u0643\u0646\u0646\u064A \u0645\u0633\u0627\u0639\u062F\u062A\u0643 \u0627\u0644\u064A\u0648\u0645\u061F" : "I'm well, thank you. How can I help you today?";
+  }
+  if (/^(who\s+are\s+you|what\s+are\s+you)(\s+(sir|madam|mam))?[!.?,\s]*$/i.test(text) || /^(مين\s*معي|من\s*معي|من\s*انت|من\s*أنت)[!.؟،,\s]*$/i.test(text)) {
+    return lang === "AR" ? `\u0623\u0646\u0627 \u0627\u0644\u0645\u0633\u0627\u0639\u062F \u0644\u062F\u0649 ${firmName}. \u0643\u064A\u0641 \u064A\u0645\u0643\u0646\u0646\u064A \u0645\u0633\u0627\u0639\u062F\u062A\u0643 \u0627\u0644\u064A\u0648\u0645\u061F` : `I'm the assistant for ${firmName}. How can I help you today?`;
+  }
+  if (/^(are\s+you\s+there|you\s+there)[!.?,\s]*$/i.test(text)) {
+    return lang === "AR" ? "\u0646\u0639\u0645\u060C \u0623\u0646\u0627 \u0647\u0646\u0627. \u0643\u064A\u0641 \u064A\u0645\u0643\u0646\u0646\u064A \u0645\u0633\u0627\u0639\u062F\u062A\u0643\u061F" : "Yes, I'm here. How can I help you?";
+  }
+  return null;
+}
 var THANKS_PATTERNS = [
   /^(thanks+|thnks+|thx|tnx|thankyou|thank\s*(you|u)(\s*so\s*much|\s*very\s*much)?|ty|ok(ay)?|okk+|great\s*thanks|appreciated|shukran|shukriya|nanni|jazakallah|jazak\s*allah)(\s+(sir|madam|mam|bro|bhai|habibi|chetta|chechi))?[!.?,\s]*$/i,
   /^(شكرا+|شكراً+(\s*جزيلا|\s*لك|\s*لكم)?|جزاكم\s*الله\s*خيرا|مشكور|ثانكس|ثانك\s*يو|يعطيك\s*العافية|تسلم|ممتاز|تمام)[!.؟،,\s]*$/i
@@ -5110,25 +5188,25 @@ function askAssistant(message, data, isFirst) {
   const common = { lang, routedStaff, inputStyle: { label: style.label, replyLang: lang, understood } };
   const normMsg = normalize(message);
   const trimmedMsg = message.trim();
+  const smallTalk = smallTalkReply(trimmedMsg, lang, s.firmName);
+  if (smallTalk) {
+    return {
+      ...common,
+      kind: "greeting",
+      confidence: 1,
+      body: smallTalk,
+      reason: "Answered the client\u2019s small talk.",
+      reply: wrap(smallTalk)
+    };
+  }
   if (GREETING_PATTERNS.some((rx) => rx.test(trimmedMsg))) {
-    const body = pickVariant(
-      lang === "AR" ? [
-        "\u0623\u0647\u0644\u0627\u064B \u0648\u0633\u0647\u0644\u0627\u064B \u0628\u0643. \u0643\u064A\u0641 \u064A\u0645\u0643\u0646\u0646\u064A \u0645\u0633\u0627\u0639\u062F\u062A\u0643 \u0627\u0644\u064A\u0648\u0645\u061F \u064A\u0645\u0643\u0646\u0646\u064A \u062A\u0631\u062A\u064A\u0628 \u0627\u0633\u062A\u0634\u0627\u0631\u0629\u060C \u0623\u0648 \u062A\u0648\u0636\u064A\u062D \u0627\u0644\u0645\u0633\u062A\u0646\u062F\u0627\u062A \u0627\u0644\u0645\u0637\u0644\u0648\u0628\u0629\u060C \u0623\u0648 \u0627\u0644\u0625\u062C\u0627\u0628\u0629 \u0639\u0646 \u0627\u0644\u0641\u0648\u0627\u062A\u064A\u0631\u060C \u0623\u0648 \u062A\u062D\u0648\u064A\u0644\u0643 \u0625\u0644\u0649 \u0627\u0644\u0645\u062D\u0627\u0645\u064A \u0627\u0644\u0645\u062E\u062A\u0635.",
-        "\u0645\u0631\u062D\u0628\u0627\u064B \u0628\u0643\u060C \u0648\u0634\u0643\u0631\u0627\u064B \u0644\u062A\u0648\u0627\u0635\u0644\u0643 \u0645\u0639\u0646\u0627. \u0643\u064A\u0641 \u064A\u0645\u0643\u0646\u0646\u064A \u062E\u062F\u0645\u062A\u0643 \u0627\u0644\u064A\u0648\u0645\u061F",
-        "\u0623\u0647\u0644\u0627\u064B \u0628\u0643. \u0647\u0644 \u062A\u0631\u063A\u0628 \u0641\u064A \u062D\u062C\u0632 \u0627\u0633\u062A\u0634\u0627\u0631\u0629\u060C \u0623\u0645 \u0644\u062F\u064A\u0643 \u0627\u0633\u062A\u0641\u0633\u0627\u0631 \u0628\u062E\u0635\u0648\u0635 \u0642\u0636\u064A\u062A\u0643\u061F"
-      ] : [
-        `Good day, and welcome to ${s.firmName}. How may I assist you today? I can arrange a consultation, explain which documents are needed, help with invoices, or connect you with your lawyer.`,
-        `Hello, and thank you for contacting ${s.firmName}. How may I help you today?`,
-        `Welcome to ${s.firmName}. Would you like to book a consultation, or do you have a question about your matter?`
-      ],
-      message
-    );
+    const body = lang === "AR" ? isFirst ? `\u0623\u0647\u0644\u0627\u064B \u0628\u0643 \u0641\u064A ${s.firmName}. \u0643\u064A\u0641 \u064A\u0645\u0643\u0646\u0646\u064A \u0645\u0633\u0627\u0639\u062F\u062A\u0643 \u0627\u0644\u064A\u0648\u0645\u061F` : "\u0646\u0639\u0645\u060C \u0623\u0646\u0627 \u0647\u0646\u0627. \u0643\u064A\u0641 \u064A\u0645\u0643\u0646\u0646\u064A \u0645\u0633\u0627\u0639\u062F\u062A\u0643\u061F" : isFirst ? `Hello, and welcome to ${s.firmName}. How can I help you today?` : "Yes, I'm here. How can I help you?";
     return {
       ...common,
       kind: "greeting",
       confidence: 1,
       body,
-      reason: "Human-like receptionist greeting for client opening message.",
+      reason: isFirst ? "Welcomed the client and asked how to help." : "Answered a later hello without repeating the first welcome.",
       reply: wrap(body)
     };
   }
@@ -5651,9 +5729,11 @@ var DEFAULTS = {
 var MAX_ACTIVITY = 500;
 var MAX_MESSAGES = 300;
 var Storage = class {
-  constructor(dir, remote) {
+  /** `cloud`: the shared copy is the only lasting one, so it is never replaced by an empty local file. */
+  constructor(dir, remote, cloud = false) {
     this.dir = dir;
     this.remote = remote;
+    this.cloud = cloud;
   }
   cache = {};
   writing = /* @__PURE__ */ new Map();
@@ -5661,6 +5741,8 @@ var Storage = class {
   metaLoaded = false;
   pulledAt = 0;
   pulling = null;
+  failed = /* @__PURE__ */ new Set();
+  deleted = /* @__PURE__ */ new Set();
   file(name) {
     return join3(this.dir, `${name}.json`);
   }
@@ -5696,13 +5778,14 @@ var Storage = class {
     this.pulling = (async () => {
       await this.loadMeta();
       const names = ["training", "conversations", "activity"];
-      for (const name of names) {
+      await Promise.all(names.map(async (name) => {
         try {
           const remote = await this.remote.read(name);
-          if (!remote?.updatedAt) continue;
+          this.failed.delete(name);
+          if (!remote?.updatedAt) return;
           const localAt = this.meta[name] || "";
           const exists = this.cache[name] !== void 0 || await this.fileExists(name);
-          if (exists && (!localAt || remote.updatedAt <= localAt)) continue;
+          if (exists && (!localAt || remote.updatedAt <= localAt)) return;
           if (name === "training") this.cache.training = remote.data;
           else if (name === "conversations") this.cache.conversations = remote.data;
           else this.cache.activity = remote.data;
@@ -5710,14 +5793,27 @@ var Storage = class {
           await writeFile2(this.file(name), JSON.stringify(remote.data), "utf8");
           this.meta[name] = remote.updatedAt;
         } catch {
+          this.failed.add(name);
         }
-      }
+      }));
       await this.saveMeta().catch(() => void 0);
       this.pulledAt = Date.now();
     })().finally(() => {
       this.pulling = null;
     });
     return this.pulling;
+  }
+  /** Reads the latest shared copy now. Throws when it cannot be read. */
+  async refresh() {
+    if (!this.remote) return;
+    if (this.pulling) await this.pulling;
+    this.pulledAt = 0;
+    await this.pullRemote();
+    if (this.failed.size) throw new Error("The shared dashboard data could not be read.");
+  }
+  /** Waits for queued saves, so a short-lived server does not stop halfway through one. */
+  async flush() {
+    await Promise.all([...this.writing.values()]);
   }
   /** Uploads the current office files once, so the live dashboard can show the same chats. */
   async publishAll() {
@@ -5726,6 +5822,7 @@ var Storage = class {
     const names = ["training", "conversations", "activity"];
     for (const name of names) {
       const data = await this.load(name);
+      if (this.failed.has(name)) continue;
       const updatedAt = (/* @__PURE__ */ new Date()).toISOString();
       this.meta[name] = updatedAt;
       await this.remote.write(name, updatedAt, data).catch(() => void 0);
@@ -5735,6 +5832,10 @@ var Storage = class {
   async load(name) {
     await this.pullRemote();
     if (this.cache[name] !== void 0) return this.cache[name];
+    if (this.cloud && this.failed.has(name)) {
+      this.pulledAt = 0;
+      throw new Error("The shared dashboard data could not be read. Please try again.");
+    }
     try {
       const raw = await readFile2(this.file(name), "utf8");
       this.cache[name] = JSON.parse(raw);
@@ -5755,13 +5856,37 @@ var Storage = class {
     });
     const saved = next.then(async () => {
       if (!this.remote) return;
+      if (this.cloud) await this.mergeRemote(name);
       const updatedAt = (/* @__PURE__ */ new Date()).toISOString();
       this.meta[name] = updatedAt;
       await this.saveMeta().catch(() => void 0);
-      await this.remote.write(name, updatedAt, this.cache[name]).catch(() => void 0);
+      const upload = this.remote.write(name, updatedAt, this.cache[name]);
+      await (this.cloud ? upload : upload.catch(() => void 0));
     });
     this.writing.set(name, saved.catch(() => void 0));
     return saved;
+  }
+  /** Keeps chats and log entries that another copy of the live server saved in the meantime. */
+  async mergeRemote(name) {
+    if (!this.remote || name === "training") return;
+    const remote = await this.remote.read(name);
+    if (!remote?.updatedAt || remote.updatedAt <= (this.meta[name] || "")) return;
+    if (name === "conversations") {
+      const mine = this.cache.conversations ??= {};
+      for (const [id, theirs] of Object.entries(remote.data)) {
+        if (this.deleted.has(id)) continue;
+        const own = mine[id];
+        if (!own || theirs.lastAt > own.lastAt) mine[id] = theirs;
+      }
+    } else {
+      const mine = this.cache.activity ??= [];
+      const have = new Set(mine.map((e) => e.id));
+      const extra = remote.data.filter((e) => !have.has(e.id));
+      if (extra.length) {
+        const merged = [...mine, ...extra].sort((a, b) => b.at.localeCompare(a.at)).slice(0, MAX_ACTIVITY);
+        mine.splice(0, mine.length, ...merged);
+      }
+    }
   }
   /* Training */
   async getTraining() {
@@ -5791,11 +5916,13 @@ var Storage = class {
     const all = await this.load("conversations");
     if (conv.messages.length > MAX_MESSAGES) conv.messages = conv.messages.slice(-MAX_MESSAGES);
     if (conv.seenIds.length > 50) conv.seenIds = conv.seenIds.slice(-50);
+    this.deleted.delete(conv.id);
     all[conv.id] = conv;
     await this.save("conversations");
   }
   async deleteConversation(id) {
     const all = await this.load("conversations");
+    this.deleted.add(id);
     delete all[id];
     await this.save("conversations");
   }
@@ -6021,6 +6148,11 @@ var SUMMARY_RETRY_MS = 10 * 6e4;
 var SUMMARY_GIVE_UP_MS = 48 * 36e5;
 var mid = () => `m-${Date.now().toString(36)}${Math.random().toString(36).slice(2, 7)}`;
 var sleep2 = (ms) => new Promise((r) => setTimeout(r, ms));
+function recentReplyLimit(conv) {
+  const hourAgo = Date.now() - 36e5;
+  const sent = conv.messages.filter((m) => m.from === "ai" && m.delivered !== false && Date.parse(m.at) > hourAgo).length;
+  return sent >= GREEN_PER_CHAT_HOUR ? `this chat got ${GREEN_PER_CHAT_HOUR} automatic replies in the last hour (possibly an automated sender)` : "";
+}
 function acceptsMeetingOffer(conv, text) {
   const last = [...conv.messages].reverse().find((m) => m.from === "ai" || m.from === "staff");
   if (!last || !/[?؟]/.test(last.text)) return false;
@@ -6189,7 +6321,7 @@ var Autopilot = class {
     let failure = "";
     if (!conv.test) {
       const green2 = conv.lineId === GREEN_LINE;
-      const held = green2 ? greenAllow(conv.clientPhone) : "";
+      const held = green2 ? greenAllow(conv.clientPhone) || recentReplyLimit(conv) : "";
       const delay = Math.max(0, Math.min(30, data.settings.replyDelaySec || 0));
       const waitMs = delay * 1e3;
       if (!held && waitMs) await sleep2(waitMs);
@@ -6456,7 +6588,26 @@ ${list}`,
       await this.offerMeeting(conv, data, local, lang);
       return;
     }
-    if (local.kind === "greeting" || local.kind === "qa" || local.kind === "document") {
+    if (local.kind === "greeting") {
+      if (aiReady && !isFirst) {
+        try {
+          const d = await askAi();
+          if (d.kind === "ai") {
+            await this.reply(conv, d.reply, "ai", data);
+            return;
+          }
+        } catch (e) {
+          await this.db.log({
+            level: "warning",
+            text: `AI unavailable, answered from the message itself: ${e.message}`,
+            convId: conv.id
+          });
+        }
+      }
+      await this.reply(conv, local.reply, "greeting", data);
+      return;
+    }
+    if (local.kind === "qa" || local.kind === "document") {
       await this.reply(conv, local.reply, local.kind, data);
       return;
     }
@@ -7059,7 +7210,7 @@ ${found.text.slice(0, 700)}${link}`);
   async markSeen(convId) {
     return this.withLock(convId, async () => {
       const conv = await this.db.getConversation(convId);
-      if (!conv) return;
+      if (!conv?.unread) return;
       conv.unread = 0;
       await this.db.putConversation(conv);
     });
@@ -7090,7 +7241,8 @@ function autopilotFor(getCfg) {
   const dir = getCfg().dataDir;
   let ap = instances.get(dir);
   if (!ap) {
-    ap = new Autopilot(getCfg, new Storage(dir, remoteFor(getCfg)));
+    const cloud = Boolean(process.env.VERCEL) && imageKitReady(getCfg());
+    ap = new Autopilot(getCfg, new Storage(dir, remoteFor(getCfg), cloud));
     instances.set(dir, ap);
   }
   return ap;
@@ -7134,8 +7286,53 @@ function configFrom(env) {
   const base2 = readConfig(env);
   return readConfig({ ...env, ...savedConnections(base2.dataDir) });
 }
+var CLOUD_CONNECTIONS = "connections.enc.json";
+function cloudConnections(getEnv) {
+  let loadedAt = 0;
+  let loading = null;
+  const host = () => readConfig(getEnv());
+  const enabled = () => Boolean(process.env.VERCEL) && imageKitReady(host());
+  return {
+    async load(force = false) {
+      if (!enabled()) return;
+      if (!force && Date.now() - loadedAt < 1e4) return;
+      loading ??= (async () => {
+        const base2 = host();
+        const sealed = await downloadStateFile(base2, CLOUD_CONNECTIONS);
+        let values = {};
+        if (sealed) {
+          try {
+            values = openConnections(base2.imagekit.privateKey, sealed);
+          } catch {
+          }
+        }
+        restoreConnections(base2.dataDir, values);
+        loadedAt = Date.now();
+      })().finally(() => {
+        loading = null;
+      });
+      await loading;
+    },
+    async save() {
+      if (!enabled()) return;
+      const base2 = host();
+      await uploadStateFile(base2, CLOUD_CONNECTIONS, sealConnections(base2.imagekit.privateKey, savedConnections(base2.dataDir)));
+      loadedAt = Date.now();
+    }
+  };
+}
+function liveOrigin(cfg, req) {
+  if (!process.env.VERCEL || process.env.VERCEL_ENV !== "production") return "";
+  if (cfg.publicUrl) return cfg.publicUrl;
+  const host = String(req.headers["x-forwarded-host"] || req.headers.host || "").split(",")[0].trim();
+  if (/^[a-z0-9.-]+$/i.test(host) && !host.endsWith(".vercel.app")) return `https://${host}`;
+  const domain = process.env.VERCEL_PROJECT_PRODUCTION_URL;
+  return domain ? `https://${domain}` : "";
+}
 function createApiHandler(getEnv) {
   const getConfig = () => configFrom(getEnv());
+  const sharedKeys = cloudConnections(getEnv);
+  let webhookQueue = Promise.resolve();
   const loginLimit = rateLimiter(10);
   const apiLimit = rateLimiter(300);
   const chatLimit = rateLimiter(60);
@@ -7173,10 +7370,43 @@ function createApiHandler(getEnv) {
     const url = new URL(req.url ?? "/", "http://local");
     const path = url.pathname;
     if (!path.startsWith("/api/") && !path.startsWith("/webhook/")) return next();
+    try {
+      await sharedKeys.load();
+    } catch {
+      return sendJson(res, 503, { error: "Connection settings could not be loaded. Please try again." });
+    }
     const cfg = getConfig();
     const ap = autopilotFor(getConfig);
     const method = req.method ?? "GET";
     const ip = clientIp(req);
+    if (path === GREEN_WEBHOOK_PATH) {
+      if (method !== "POST") return sendText(res, 405, "Method not allowed.");
+      if (!greenReady(cfg)) return sendText(res, 503, "Not configured.");
+      const auth = String(req.headers.authorization ?? "").replace(/^Bearer\s+/i, "").trim();
+      if (!safeEqual(auth, greenWebhookToken(cfg))) return sendText(res, 401, "Unauthorized.");
+      let payload;
+      try {
+        payload = await readJson(req, 2e6);
+      } catch {
+        return sendText(res, 200, "Ignored.");
+      }
+      const msg = fromGreenWebhook(cfg, payload);
+      if (!msg) return sendText(res, 200, "OK");
+      const job = webhookQueue.then(async () => {
+        await ap.db.refresh();
+        await ap.expireApprovals().catch(() => void 0);
+        await ap.handleIncoming(msg);
+        await ap.db.flush();
+      });
+      webhookQueue = job.catch(() => void 0);
+      try {
+        await job;
+      } catch (e) {
+        await ap.db.log({ level: "error", text: `Could not process a WhatsApp message: ${e.message}` }).catch(() => void 0);
+        return sendText(res, 503, "Try again.");
+      }
+      return sendText(res, 200, "OK");
+    }
     if (path === "/webhook/whatsapp") {
       if (method === "GET") {
         const mode = url.searchParams.get("hub.mode");
@@ -7323,8 +7553,20 @@ function createApiHandler(getEnv) {
         if (method === "PUT") {
           const b = await readJson(req, 1e5);
           if (!b.values || typeof b.values !== "object") return sendJson(res, 400, { error: "Nothing to save." });
+          await sharedKeys.load(true);
           updateConnections(cfg.dataDir, b.values);
+          await sharedKeys.save();
           await ap.db.log({ level: "info", text: `Connection settings updated: ${Object.keys(b.values).join(", ")}.` });
+          const next2 = getConfig();
+          const origin = liveOrigin(next2, req);
+          if (origin && greenReady(next2) && Object.keys(b.values).some((k) => k.startsWith("GREENAPI_"))) {
+            try {
+              await setGreenWebhook(next2, origin, true);
+              await ap.db.log({ level: "info", text: "Green API connected: new WhatsApp messages are answered by the live website." });
+            } catch (e) {
+              await ap.db.log({ level: "warning", text: `Green API webhook was not set: ${e.message}` });
+            }
+          }
           return sendJson(res, 200, { fields: describeConnections(getEnv(), cfg.dataDir) });
         }
       }
@@ -7483,6 +7725,12 @@ function createApiHandler(getEnv) {
         try {
           const { state, phone } = await greenState(cfg);
           if (state === "authorized") {
+            const origin = liveOrigin(cfg, req);
+            if (origin) {
+              await setGreenWebhook(cfg, origin).catch(
+                (e) => ap.db.log({ level: "warning", text: `Green API webhook was not set: ${e.message}` })
+              );
+            }
             return sendJson(res, 200, {
               ok: true,
               detail: `Connected${phone ? `: WhatsApp +${phone} is linked` : ""}. New messages are answered within seconds.`
@@ -7505,6 +7753,7 @@ function createApiHandler(getEnv) {
         return sendJson(res, 200, { joinUrl: m.joinUrl, id: m.id });
       }
       if (path === "/api/autopilot/status" && method === "GET") {
+        if (process.env.VERCEL) await ap.expireApprovals().catch(() => void 0);
         const t = await ap.db.getTraining();
         const data = withDefaults(t.data);
         const convs = (await ap.db.listConversations()).filter((c) => !c.test);

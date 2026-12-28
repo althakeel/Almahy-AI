@@ -1,3 +1,4 @@
+import { createHmac } from 'node:crypto';
 import type { ServerConfig } from './config';
 import type { Incoming } from './autopilot';
 import { MAX_CHAT_FILE, chatFileKind, safeFileName } from './chatFiles';
@@ -45,6 +46,7 @@ async function green<T>(
  * receptionist could send, and a chat that keeps answering back instantly (another bot) is cut off.
  */
 const LIMITS = { perChatHour: 100, newChatsHour: 30, totalHour: 100 };
+export const GREEN_PER_CHAT_HOUR = LIMITS.perChatHour;
 const g = globalThis as {
   __almahyGreenGen?: number;
   __almahyGreenSent?: { chat: string; at: number }[];
@@ -152,18 +154,43 @@ export async function greenState(cfg: ServerConfig): Promise<{ state: string; ph
   return { state: s?.stateInstance ?? 'unknown', phone };
 }
 
-/** The notification queue only fills when no webhook URL is set and incoming-message notifications are on. */
-async function prepare(cfg: ServerConfig): Promise<void> {
+export const GREEN_WEBHOOK_PATH = '/webhook/greenapi';
+
+/** The secret Green API sends with every webhook. Derived from the instance token, so no extra key is needed. */
+export function greenWebhookToken(cfg: ServerConfig): string {
+  return createHmac('sha256', cfg.greenApi.token).update(`almahy-webhook:${cfg.greenApi.idInstance}`).digest('hex');
+}
+
+/** Makes Green API deliver new WhatsApp messages to the live site. */
+export async function setGreenWebhook(cfg: ServerConfig, origin: string, force = false): Promise<void> {
+  const webhookUrl = `${origin.replace(/\/+$/, '')}${GREEN_WEBHOOK_PATH}`;
+  const webhookUrlToken = `Bearer ${greenWebhookToken(cfg)}`;
+  if (!force) {
+    const s = await green<{ webhookUrl?: string; webhookUrlToken?: string; incomingWebhook?: string }>(cfg, 'getSettings');
+    const sameToken = !s?.webhookUrlToken || s.webhookUrlToken.endsWith(greenWebhookToken(cfg));
+    if (s?.webhookUrl?.endsWith(GREEN_WEBHOOK_PATH) && sameToken && s?.incomingWebhook === 'yes') return;
+  }
+  await green(cfg, 'setSettings', { body: { webhookUrl, webhookUrlToken, incomingWebhook: 'yes' } });
+}
+
+/**
+ * The notification queue only fills when no webhook URL is set and incoming-message notifications are on.
+ * Returns false when the live site already receives the messages.
+ */
+async function prepare(cfg: ServerConfig): Promise<boolean> {
   const s = await green<{ webhookUrl?: string; incomingWebhook?: string; wid?: string }>(cfg, 'getSettings');
   g.__almahyGreenMe = (s?.wid ?? '').replace(/@.*$/, '');
-  if (!s?.webhookUrl && s?.incomingWebhook === 'yes') return;
+  if (s?.webhookUrl?.endsWith(GREEN_WEBHOOK_PATH)) return false;
+  if (!s?.webhookUrl && s?.incomingWebhook === 'yes') return true;
   await green(cfg, 'setSettings', { body: { webhookUrl: '', incomingWebhook: 'yes' } });
+  return true;
 }
 
 interface Notification {
   receiptId: number;
   body?: {
     typeWebhook?: string;
+    instanceData?: { idInstance?: number | string; wid?: string };
     timestamp?: number;
     idMessage?: string;
     senderData?: { chatId?: string; chatName?: string; senderName?: string; senderContactName?: string };
@@ -179,6 +206,17 @@ interface Notification {
 
 /** Messages older than this when they come off the queue (e.g. after the PC was off) are not answered. */
 const MAX_AGE_SEC = 15 * 60;
+
+/** Turns a webhook delivery into a message for the autopilot. */
+export function fromGreenWebhook(cfg: ServerConfig, payload: unknown): Incoming | null {
+  const body = payload as Notification['body'];
+  if (!body || typeof body !== 'object') return null;
+  const instance = body.instanceData?.idInstance;
+  if (instance !== undefined && String(instance) !== cfg.greenApi.idInstance) return null;
+  const wid = body.instanceData?.wid;
+  if (wid) g.__almahyGreenMe = wid.replace(/@.*$/, '');
+  return toIncoming({ receiptId: 0, body });
+}
 
 export function toIncoming(n: Notification): Incoming | null {
   const b = n.body;
@@ -293,7 +331,13 @@ export function startGreenListener(
       const account = `${cfg.greenApi.apiUrl}|${cfg.greenApi.idInstance}`;
       try {
         if (prepared !== account) {
-          await prepare(cfg);
+          if (!(await prepare(cfg))) {
+            const note = 'WhatsApp messages are answered by the live website.';
+            if (lastError !== note) log('info', note);
+            lastError = note;
+            await sleep(60_000);
+            continue;
+          }
           prepared = account;
           log('info', 'Green API connected: new WhatsApp messages are answered as they arrive.');
         }

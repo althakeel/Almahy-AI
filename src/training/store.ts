@@ -711,9 +711,32 @@ export function pickVariant(options: string[], seed: string): string {
 
 /** Polite openings in English, Arabic, Arabic in English letters, Manglish and Hindi / Urdu. */
 const GREETING_PATTERNS = [
-  /^(hi+|hii+|hello+|helo+|hey+|hai|good\s*(morning|afternoon|evening)|greetings|how\s+are\s+you|who\s+are\s+you|are\s+you\s+there|namaskaram|namaste|salam(\s*alaikum)?|(assalamu?|asalam(u)?|assalam)\s*(alaikum|alaykum|aleykum)|marhaba+|mrhba|ahlan(\s*wa\s*sahlan)?|kifak|kifek|keef\s*halak)(\s+(sir|madam|mam|team|bro|bhai|habibi|chetta|chechi|brother))?[!.?,\s]*$/i,
-  /^(مرحبا+|اهلا+|أهلا+|هلا+|هاي|هلو|السلام\s*عليكم|سلام\s*عليكم|صباح\s*الخير|مساء\s*الخير|كيف\s*حالك|مين\s*معي|من\s*معي)[!.؟،,\s]*$/i,
+  /^(hi+|hii+|hello+|helo+|hey+|hai|good\s*(morning|afternoon|evening)|greetings|namaskaram|namaste|salam(\s*alaikum)?|(assalamu?|asalam(u)?|assalam)\s*(alaikum|alaykum|aleykum)|marhaba+|mrhba|ahlan(\s*wa\s*sahlan)?)(\s+(sir|madam|mam|team|bro|bhai|habibi|chetta|chechi|brother))?[!.?,\s]*$/i,
+  /^(مرحبا+|اهلا+|أهلا+|هلا+|هاي|هلو|السلام\s*عليكم|سلام\s*عليكم|صباح\s*الخير|مساء\s*الخير)[!.؟،,\s]*$/i,
 ];
+
+/** Small talk that needs its own answer, not the opening welcome. */
+function smallTalkReply(message: string, lang: Lang, firmName: string): string | null {
+  const text = message.trim();
+  if (
+    /^(how\s*(are|r)\s*(you|u)(\s*doing)?|how'?s\s*it\s*going|kifak|kifek|keef\s*halak)(\s+(sir|madam|mam))?[!.?,\s]*$/i.test(text) ||
+    /^(كيف\s*حالك|كيفك|شلونك)[!.؟،,\s]*$/i.test(text)
+  ) {
+    return lang === 'AR' ? 'بخير، شكراً لك. كيف يمكنني مساعدتك اليوم؟' : "I'm well, thank you. How can I help you today?";
+  }
+  if (
+    /^(who\s+are\s+you|what\s+are\s+you)(\s+(sir|madam|mam))?[!.?,\s]*$/i.test(text) ||
+    /^(مين\s*معي|من\s*معي|من\s*انت|من\s*أنت)[!.؟،,\s]*$/i.test(text)
+  ) {
+    return lang === 'AR'
+      ? `أنا المساعد لدى ${firmName}. كيف يمكنني مساعدتك اليوم؟`
+      : `I'm the assistant for ${firmName}. How can I help you today?`;
+  }
+  if (/^(are\s+you\s+there|you\s+there)[!.?,\s]*$/i.test(text)) {
+    return lang === 'AR' ? 'نعم، أنا هنا. كيف يمكنني مساعدتك؟' : "Yes, I'm here. How can I help you?";
+  }
+  return null;
+}
 
 const THANKS_PATTERNS = [
   /^(thanks+|thnks+|thx|tnx|thankyou|thank\s*(you|u)(\s*so\s*much|\s*very\s*much)?|ty|ok(ay)?|okk+|great\s*thanks|appreciated|shukran|shukriya|nanni|jazakallah|jazak\s*allah)(\s+(sir|madam|mam|bro|bhai|habibi|chetta|chechi))?[!.?,\s]*$/i,
@@ -875,28 +898,34 @@ export function askAssistant(message: string, data: TrainingData, isFirst: boole
   const normMsg = normalize(message);
   const trimmedMsg = message.trim();
 
-  // 0. Polite human-like greeting or thank-you
+  // 0. Answer the words the client just sent. Small talk is not the same as a first hello.
+  const smallTalk = smallTalkReply(trimmedMsg, lang, s.firmName);
+  if (smallTalk) {
+    return {
+      ...common,
+      kind: 'greeting',
+      confidence: 1,
+      body: smallTalk,
+      reason: 'Answered the client’s small talk.',
+      reply: wrap(smallTalk),
+    };
+  }
+
   if (GREETING_PATTERNS.some((rx) => rx.test(trimmedMsg))) {
-    const body = pickVariant(
+    const body =
       lang === 'AR'
-        ? [
-            'أهلاً وسهلاً بك. كيف يمكنني مساعدتك اليوم؟ يمكنني ترتيب استشارة، أو توضيح المستندات المطلوبة، أو الإجابة عن الفواتير، أو تحويلك إلى المحامي المختص.',
-            'مرحباً بك، وشكراً لتواصلك معنا. كيف يمكنني خدمتك اليوم؟',
-            'أهلاً بك. هل ترغب في حجز استشارة، أم لديك استفسار بخصوص قضيتك؟',
-          ]
-        : [
-            `Good day, and welcome to ${s.firmName}. How may I assist you today? I can arrange a consultation, explain which documents are needed, help with invoices, or connect you with your lawyer.`,
-            `Hello, and thank you for contacting ${s.firmName}. How may I help you today?`,
-            `Welcome to ${s.firmName}. Would you like to book a consultation, or do you have a question about your matter?`,
-          ],
-      message
-    );
+        ? isFirst
+          ? `أهلاً بك في ${s.firmName}. كيف يمكنني مساعدتك اليوم؟`
+          : 'نعم، أنا هنا. كيف يمكنني مساعدتك؟'
+        : isFirst
+          ? `Hello, and welcome to ${s.firmName}. How can I help you today?`
+          : "Yes, I'm here. How can I help you?";
     return {
       ...common,
       kind: 'greeting',
       confidence: 1,
       body,
-      reason: 'Human-like receptionist greeting for client opening message.',
+      reason: isFirst ? 'Welcomed the client and asked how to help.' : 'Answered a later hello without repeating the first welcome.',
       reply: wrap(body),
     };
   }
