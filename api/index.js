@@ -261,8 +261,8 @@ var require_bson = __commonJS({
       compare(a, b) {
         return nodeJsByteUtils.toLocalBufferType(a).compare(b);
       },
-      concat(list) {
-        return Buffer.concat(list);
+      concat(list2) {
+        return Buffer.concat(list2);
       },
       copy(source, target, targetStart, sourceStart, sourceEnd) {
         return nodeJsByteUtils.toLocalBufferType(source).copy(target, targetStart ?? 0, sourceStart ?? 0, sourceEnd ?? source.length);
@@ -1161,30 +1161,30 @@ var require_bson = __commonJS({
         return `new DBRef(${args.join(", ")})`;
       }
     };
-    function removeLeadingZerosAndExplicitPlus(str3) {
-      if (str3 === "") {
-        return str3;
+    function removeLeadingZerosAndExplicitPlus(str4) {
+      if (str4 === "") {
+        return str4;
       }
       let startIndex = 0;
-      const isNegative = str3[startIndex] === "-";
-      const isExplicitlyPositive = str3[startIndex] === "+";
+      const isNegative = str4[startIndex] === "-";
+      const isExplicitlyPositive = str4[startIndex] === "+";
       if (isExplicitlyPositive || isNegative) {
         startIndex += 1;
       }
       let foundInsignificantZero = false;
-      for (; startIndex < str3.length && str3[startIndex] === "0"; ++startIndex) {
+      for (; startIndex < str4.length && str4[startIndex] === "0"; ++startIndex) {
         foundInsignificantZero = true;
       }
       if (!foundInsignificantZero) {
-        return isExplicitlyPositive ? str3.slice(1) : str3;
+        return isExplicitlyPositive ? str4.slice(1) : str4;
       }
-      return `${isNegative ? "-" : ""}${str3.length === startIndex ? "0" : str3.slice(startIndex)}`;
+      return `${isNegative ? "-" : ""}${str4.length === startIndex ? "0" : str4.slice(startIndex)}`;
     }
-    function validateStringCharacters(str3, radix) {
+    function validateStringCharacters(str4, radix) {
       radix = radix ?? 10;
       const validCharacters = "0123456789abcdefghijklmnopqrstuvwxyz".slice(0, radix);
       const regex = new RegExp(`[^-+${validCharacters}]`, "i");
-      return regex.test(str3) ? false : str3;
+      return regex.test(str4) ? false : str4;
     }
     var wasm = void 0;
     try {
@@ -1232,27 +1232,27 @@ var require_bson = __commonJS({
         return new _Long(lowBits, highBits, unsigned);
       }
       static fromInt(value, unsigned) {
-        let obj2, cachedObj, cache2;
+        let obj2, cachedObj, cache3;
         if (unsigned) {
           value >>>= 0;
-          if (cache2 = 0 <= value && value < 256) {
+          if (cache3 = 0 <= value && value < 256) {
             cachedObj = UINT_CACHE[value];
             if (cachedObj)
               return cachedObj;
           }
           obj2 = _Long.fromBits(value, (value | 0) < 0 ? -1 : 0, true);
-          if (cache2)
+          if (cache3)
             UINT_CACHE[value] = obj2;
           return obj2;
         } else {
           value |= 0;
-          if (cache2 = -128 <= value && value < 128) {
+          if (cache3 = -128 <= value && value < 128) {
             cachedObj = INT_CACHE[value];
             if (cachedObj)
               return cachedObj;
           }
           obj2 = _Long.fromBits(value, value < 0 ? -1 : 0, false);
-          if (cache2)
+          if (cache3)
             INT_CACHE[value] = obj2;
           return obj2;
         }
@@ -1280,21 +1280,21 @@ var require_bson = __commonJS({
         const FROM_BIGINT_BIT_SHIFT = 32n;
         return new _Long(Number(value & FROM_BIGINT_BIT_MASK), Number(value >> FROM_BIGINT_BIT_SHIFT & FROM_BIGINT_BIT_MASK), unsigned);
       }
-      static _fromString(str3, unsigned, radix) {
-        if (str3.length === 0)
+      static _fromString(str4, unsigned, radix) {
+        if (str4.length === 0)
           throw new BSONError("empty string");
         if (radix < 2 || 36 < radix)
           throw new BSONError("radix");
         let p;
-        if ((p = str3.indexOf("-")) > 0)
+        if ((p = str4.indexOf("-")) > 0)
           throw new BSONError("interior hyphen");
         else if (p === 0) {
-          return _Long._fromString(str3.substring(1), unsigned, radix).neg();
+          return _Long._fromString(str4.substring(1), unsigned, radix).neg();
         }
         const radixToPower = _Long.fromNumber(Math.pow(radix, 8));
         let result = _Long.ZERO;
-        for (let i = 0; i < str3.length; i += 8) {
-          const size = Math.min(8, str3.length - i), value = parseInt(str3.substring(i, i + size), radix);
+        for (let i = 0; i < str4.length; i += 8) {
+          const size = Math.min(8, str4.length - i), value = parseInt(str4.substring(i, i + size), radix);
           if (size < 8) {
             const power = _Long.fromNumber(Math.pow(radix, size));
             result = result.mul(power).add(_Long.fromNumber(value));
@@ -1306,7 +1306,7 @@ var require_bson = __commonJS({
         result.unsigned = unsigned;
         return result;
       }
-      static fromStringStrict(str3, unsignedOrRadix, radix) {
+      static fromStringStrict(str4, unsignedOrRadix, radix) {
         let unsigned = false;
         if (typeof unsignedOrRadix === "number") {
           radix = unsignedOrRadix, unsignedOrRadix = false;
@@ -1314,20 +1314,20 @@ var require_bson = __commonJS({
           unsigned = !!unsignedOrRadix;
         }
         radix ??= 10;
-        if (str3.trim() !== str3) {
-          throw new BSONError(`Input: '${str3}' contains leading and/or trailing whitespace`);
+        if (str4.trim() !== str4) {
+          throw new BSONError(`Input: '${str4}' contains leading and/or trailing whitespace`);
         }
-        if (!validateStringCharacters(str3, radix)) {
-          throw new BSONError(`Input: '${str3}' contains invalid characters for radix: ${radix}`);
+        if (!validateStringCharacters(str4, radix)) {
+          throw new BSONError(`Input: '${str4}' contains invalid characters for radix: ${radix}`);
         }
-        const cleanedStr = removeLeadingZerosAndExplicitPlus(str3);
+        const cleanedStr = removeLeadingZerosAndExplicitPlus(str4);
         const result = _Long._fromString(cleanedStr, unsigned, radix);
         if (result.toString(radix).toLowerCase() !== cleanedStr.toLowerCase()) {
-          throw new BSONError(`Input: ${str3} is not representable as ${result.unsigned ? "an unsigned" : "a signed"} 64-bit Long ${radix != null ? `with radix: ${radix}` : ""}`);
+          throw new BSONError(`Input: ${str4} is not representable as ${result.unsigned ? "an unsigned" : "a signed"} 64-bit Long ${radix != null ? `with radix: ${radix}` : ""}`);
         }
         return result;
       }
-      static fromString(str3, unsignedOrRadix, radix) {
+      static fromString(str4, unsignedOrRadix, radix) {
         let unsigned = false;
         if (typeof unsignedOrRadix === "number") {
           radix = unsignedOrRadix, unsignedOrRadix = false;
@@ -1335,12 +1335,12 @@ var require_bson = __commonJS({
           unsigned = !!unsignedOrRadix;
         }
         radix ??= 10;
-        if (str3 === "NaN" && radix < 24) {
+        if (str4 === "NaN" && radix < 24) {
           return _Long.ZERO;
-        } else if ((str3 === "Infinity" || str3 === "+Infinity" || str3 === "-Infinity") && radix < 35) {
+        } else if ((str4 === "Infinity" || str4 === "+Infinity" || str4 === "-Infinity") && radix < 35) {
           return _Long.ZERO;
         }
-        return _Long._fromString(str3, unsigned, radix);
+        return _Long._fromString(str4, unsigned, radix);
       }
       static fromBytes(bytes, unsigned, le) {
         return le ? _Long.fromBytesLE(bytes, unsigned) : _Long.fromBytesBE(bytes, unsigned);
@@ -1774,14 +1774,14 @@ var require_bson = __commonJS({
         while (true) {
           const remDiv = rem.div(radixToPower);
           const intval = rem.sub(remDiv.mul(radixToPower)).toInt() >>> 0;
-          let digits2 = intval.toString(radix);
+          let digits3 = intval.toString(radix);
           rem = remDiv;
           if (rem.isZero()) {
-            return digits2 + result;
+            return digits3 + result;
           } else {
-            while (digits2.length < 6)
-              digits2 = "0" + digits2;
-            result = "" + digits2 + result;
+            while (digits3.length < 6)
+              digits3 = "0" + digits3;
+            result = "" + digits3 + result;
           }
         }
       }
@@ -1982,7 +1982,7 @@ var require_bson = __commonJS({
         let nDigits = 0;
         let radixPosition = 0;
         let firstNonZero = 0;
-        const digits2 = [0];
+        const digits3 = [0];
         let nDigitsStored = 0;
         let digitsInsert = 0;
         let lastDigit = 0;
@@ -2038,7 +2038,7 @@ var require_bson = __commonJS({
                 firstNonZero = nDigitsRead;
               }
               foundNonZero = true;
-              digits2[digitsInsert++] = parseInt(representation[index], 10);
+              digits3[digitsInsert++] = parseInt(representation[index], 10);
               nDigitsStored = nDigitsStored + 1;
             }
           }
@@ -2061,7 +2061,7 @@ var require_bson = __commonJS({
         if (representation[index])
           return new _Decimal128(NAN_BUFFER);
         if (!nDigitsStored) {
-          digits2[0] = 0;
+          digits3[0] = 0;
           nDigits = 1;
           nDigitsStored = 1;
           significantDigits = 0;
@@ -2105,7 +2105,7 @@ var require_bson = __commonJS({
             if (exponent < EXPONENT_MAX) {
               exponent = exponent + 1;
             } else {
-              const digitsString = digits2.join("");
+              const digitsString = digits3.join("");
               if (digitsString.match(/^0+$/)) {
                 exponent = EXPONENT_MAX;
                 break;
@@ -2128,7 +2128,7 @@ var require_bson = __commonJS({
             if (roundDigit >= 5) {
               roundBit = 1;
               if (roundDigit === 5) {
-                roundBit = digits2[lastDigit] % 2 === 1 ? 1 : 0;
+                roundBit = digits3[lastDigit] % 2 === 1 ? 1 : 0;
                 for (let i = firstNonZero + lastDigit + 2; i < endOfString; i++) {
                   if (parseInt(representation[i], 10)) {
                     roundBit = 1;
@@ -2140,12 +2140,12 @@ var require_bson = __commonJS({
             if (roundBit) {
               let dIdx = lastDigit;
               for (; dIdx >= 0; dIdx--) {
-                if (++digits2[dIdx] > 9) {
-                  digits2[dIdx] = 0;
+                if (++digits3[dIdx] > 9) {
+                  digits3[dIdx] = 0;
                   if (dIdx === 0) {
                     if (exponent < EXPONENT_MAX) {
                       exponent = exponent + 1;
-                      digits2[dIdx] = 1;
+                      digits3[dIdx] = 1;
                     } else {
                       return new _Decimal128(isNegative ? INF_NEGATIVE_BUFFER : INF_POSITIVE_BUFFER);
                     }
@@ -2171,7 +2171,7 @@ var require_bson = __commonJS({
               }
               nDigits = nDigits - 1;
             } else {
-              if (digits2[lastDigit] !== 0) {
+              if (digits3[lastDigit] !== 0) {
                 invalidErr(representation, "inexact rounding");
               }
               lastDigit = lastDigit - 1;
@@ -2202,23 +2202,23 @@ var require_bson = __commonJS({
           significandLow = Long.fromNumber(0);
         } else if (lastDigit < 17) {
           let dIdx = 0;
-          significandLow = Long.fromNumber(digits2[dIdx++]);
+          significandLow = Long.fromNumber(digits3[dIdx++]);
           significandHigh = new Long(0, 0);
           for (; dIdx <= lastDigit; dIdx++) {
             significandLow = significandLow.multiply(Long.fromNumber(10));
-            significandLow = significandLow.add(Long.fromNumber(digits2[dIdx]));
+            significandLow = significandLow.add(Long.fromNumber(digits3[dIdx]));
           }
         } else {
           let dIdx = 0;
-          significandHigh = Long.fromNumber(digits2[dIdx++]);
+          significandHigh = Long.fromNumber(digits3[dIdx++]);
           for (; dIdx <= lastDigit - 17; dIdx++) {
             significandHigh = significandHigh.multiply(Long.fromNumber(10));
-            significandHigh = significandHigh.add(Long.fromNumber(digits2[dIdx]));
+            significandHigh = significandHigh.add(Long.fromNumber(digits3[dIdx]));
           }
-          significandLow = Long.fromNumber(digits2[dIdx++]);
+          significandLow = Long.fromNumber(digits3[dIdx++]);
           for (; dIdx <= lastDigit; dIdx++) {
             significandLow = significandLow.multiply(Long.fromNumber(10));
-            significandLow = significandLow.add(Long.fromNumber(digits2[dIdx]));
+            significandLow = significandLow.add(Long.fromNumber(digits3[dIdx]));
           }
         }
         const significand = multiply64x2(significandHigh, Long.fromString("100000000000000000"));
@@ -2945,8 +2945,8 @@ var require_bson = __commonJS({
           throw new BSONError(`Unrecognized JS type: ${typeof value}`);
       }
     }
-    function alphabetize(str3) {
-      return str3.split("").sort().join("");
+    function alphabetize(str4) {
+      return str4.split("").sort().join("");
     }
     var BSONRegExp = class _BSONRegExp extends BSONValue {
       get _bsontype() {
@@ -3094,8 +3094,8 @@ var require_bson = __commonJS({
       static fromBits(lowBits, highBits) {
         return new _Timestamp({ i: lowBits, t: highBits });
       }
-      static fromString(str3, optRadix) {
-        return new _Timestamp(Long.fromString(str3, true, optRadix));
+      static fromString(str4, optRadix) {
+        return new _Timestamp(Long.fromString(str4, true, optRadix));
       }
       toExtendedJSON() {
         return { $timestamp: { t: this.t, i: this.i } };
@@ -7682,13 +7682,13 @@ var require_utils = __commonJS({
        * are considered, ensuring incomplete multi-byte characters are omitted from the result entirely.
        * @throws MongoRuntimeError on a malformed limit
        */
-      truncateStringBytes(str3, limit) {
+      truncateStringBytes(str4, limit) {
         if (!Number.isInteger(limit) || limit < 0) {
           throw new error_1.MongoRuntimeError("provided limit must be a non-negative integer");
         }
-        const buf = new TextEncoder().encode(str3);
+        const buf = new TextEncoder().encode(str4);
         if (buf.length <= limit)
-          return str3;
+          return str4;
         const decoder = new string_decoder_1.StringDecoder("utf8");
         return decoder.write(buf.subarray(0, limit));
       }
@@ -7780,10 +7780,10 @@ var require_utils = __commonJS({
     function squashError(_error) {
       return;
     }
-    var randomBytes2 = (size) => {
+    var randomBytes3 = (size) => {
       return Promise.resolve(crypto.getRandomValues(new Uint8Array(size)));
     };
-    exports.randomBytes = randomBytes2;
+    exports.randomBytes = randomBytes3;
     async function once(ee, name, options) {
       options?.signal?.throwIfAborted();
       const { promise, resolve: resolve2, reject } = promiseWithResolvers();
@@ -17144,7 +17144,7 @@ var require_client_metadata = __commonJS({
     async function makeClientMetadata(driverInfoList, { appName = "", runtime }) {
       const { os } = await runtime;
       const metadataDocument = new LimitedSizeDocument(512);
-      const fit = (key, value) => {
+      const fit2 = (key, value) => {
         if (!(value instanceof Map))
           return metadataDocument.ifItFitsItSits(key, value);
         return value.size === 0 || metadataDocument.ifItFitsItSits(key, new Map(value));
@@ -17153,7 +17153,7 @@ var require_client_metadata = __commonJS({
       const envInfo = /* @__PURE__ */ new Map();
       if (appName.length > 0) {
         const name = utils_1.DriverStringUtils.truncateStringBytes(appName, APP_NAME_TRUNCATION_LIMIT_BYTES);
-        fit("application", { name });
+        fit2("application", { name });
       }
       const driverInfo = {
         name: "nodejs",
@@ -17167,10 +17167,10 @@ var require_client_metadata = __commonJS({
           driverInfo.version = `${driverInfo.version}|${v}`;
         }
       }
-      if (!fit("driver", driverInfo)) {
+      if (!fit2("driver", driverInfo)) {
         throw new error_1.MongoInvalidArgumentError("Unable to include driverInfo name and version, metadata cannot exceed 512 bytes");
       }
-      if (!fit("os", osInfo)) {
+      if (!fit2("os", osInfo)) {
         throw new error_1.MongoInvalidArgumentError("Unable to include os.type, metadata cannot exceed 512 bytes");
       }
       let runtimeInfo = getRuntimeInfo();
@@ -17179,20 +17179,20 @@ var require_client_metadata = __commonJS({
           runtimeInfo = `${runtimeInfo}|${platform}`;
         }
       }
-      if (!fit("platform", runtimeInfo)) {
+      if (!fit2("platform", runtimeInfo)) {
         const limit = metadataDocument.remainingStringBytes("platform");
-        fit("platform", utils_1.DriverStringUtils.truncateStringBytes(runtimeInfo, limit));
+        fit2("platform", utils_1.DriverStringUtils.truncateStringBytes(runtimeInfo, limit));
       }
       const faasEnv = getFAASEnv();
       if (faasEnv.has("name"))
         envInfo.set("name", faasEnv.get("name"));
-      if (fit("env", envInfo)) {
+      if (fit2("env", envInfo)) {
         osInfo.set("name", os.platform()).set("architecture", os.arch()).set("version", os.release());
-        if (fit("os", osInfo)) {
+        if (fit2("os", osInfo)) {
           const agentEnv = getAgentEnv();
           if (agentEnv.length > 0)
             envInfo.set("agent", agentEnv);
-          if (fit("env", envInfo)) {
+          if (fit2("env", envInfo)) {
             for (const [k, v] of faasEnv) {
               if (k !== "name")
                 envInfo.set(k, v);
@@ -17200,7 +17200,7 @@ var require_client_metadata = __commonJS({
             const containerMetadata = await getContainerMetadata();
             if (containerMetadata.size > 0)
               envInfo.set("container", containerMetadata);
-            fit("env", envInfo);
+            fit2("env", envInfo);
           }
         }
       }
@@ -17895,7 +17895,7 @@ var require_punycode = __commonJS({
     function error(type) {
       throw new RangeError(errors[type]);
     }
-    function map(array, callback) {
+    function map2(array, callback) {
       const result = [];
       let length = array.length;
       while (length--) {
@@ -17912,7 +17912,7 @@ var require_punycode = __commonJS({
       }
       domain = domain.replace(regexSeparators, ".");
       const labels = domain.split(".");
-      const encoded = map(labels, callback).join(".");
+      const encoded = map2(labels, callback).join(".");
       return result + encoded;
     }
     function ucs2decode(string) {
@@ -18169,8 +18169,8 @@ var require_tr46 = __commonJS({
     var regexes = require_regexes();
     var mappingTable = require_mappingTable();
     var { STATUS_MAPPING } = require_statusMapping();
-    function containsNonASCII(str3) {
-      return /[^\x00-\x7F]/u.test(str3);
+    function containsNonASCII(str4) {
+      return /[^\x00-\x7F]/u.test(str4);
     }
     function findStatus(val) {
       let start = 0;
@@ -18621,9 +18621,9 @@ var require_url_state_machine = __commonJS({
       ws: 80,
       wss: 443
     };
-    var failure = Symbol("failure");
-    function countSymbols(str3) {
-      return [...str3].length;
+    var failure2 = Symbol("failure");
+    function countSymbols(str4) {
+      return [...str4].length;
     }
     function at(input, idx) {
       const c = input[idx];
@@ -18665,7 +18665,7 @@ var require_url_state_machine = __commonJS({
     }
     function parseIPv4Number(input) {
       if (input === "") {
-        return failure;
+        return failure2;
       }
       let R = 10;
       if (input.length >= 2 && input.charAt(0) === "0" && input.charAt(1).toLowerCase() === "x") {
@@ -18686,7 +18686,7 @@ var require_url_state_machine = __commonJS({
         regex = /[^0-9A-Fa-f]/u;
       }
       if (regex.test(input)) {
-        return failure;
+        return failure2;
       }
       return parseInt(input, R);
     }
@@ -18698,23 +18698,23 @@ var require_url_state_machine = __commonJS({
         }
       }
       if (parts.length > 4) {
-        return failure;
+        return failure2;
       }
       const numbers = [];
       for (const part of parts) {
         const n = parseIPv4Number(part);
-        if (n === failure) {
-          return failure;
+        if (n === failure2) {
+          return failure2;
         }
         numbers.push(n);
       }
       for (let i = 0; i < numbers.length - 1; ++i) {
         if (numbers[i] > 255) {
-          return failure;
+          return failure2;
         }
       }
       if (numbers[numbers.length - 1] >= 256 ** (5 - numbers.length)) {
-        return failure;
+        return failure2;
       }
       let ipv4 = numbers.pop();
       let counter = 0;
@@ -18744,7 +18744,7 @@ var require_url_state_machine = __commonJS({
       input = Array.from(input, (c) => c.codePointAt(0));
       if (input[pointer] === p(":")) {
         if (input[pointer + 1] !== p(":")) {
-          return failure;
+          return failure2;
         }
         pointer += 2;
         ++pieceIndex;
@@ -18752,11 +18752,11 @@ var require_url_state_machine = __commonJS({
       }
       while (pointer < input.length) {
         if (pieceIndex === 8) {
-          return failure;
+          return failure2;
         }
         if (input[pointer] === p(":")) {
           if (compress !== null) {
-            return failure;
+            return failure2;
           }
           ++pointer;
           ++pieceIndex;
@@ -18772,11 +18772,11 @@ var require_url_state_machine = __commonJS({
         }
         if (input[pointer] === p(".")) {
           if (length === 0) {
-            return failure;
+            return failure2;
           }
           pointer -= length;
           if (pieceIndex > 6) {
-            return failure;
+            return failure2;
           }
           let numbersSeen = 0;
           while (input[pointer] !== void 0) {
@@ -18785,23 +18785,23 @@ var require_url_state_machine = __commonJS({
               if (input[pointer] === p(".") && numbersSeen < 4) {
                 ++pointer;
               } else {
-                return failure;
+                return failure2;
               }
             }
             if (!infra.isASCIIDigit(input[pointer])) {
-              return failure;
+              return failure2;
             }
             while (infra.isASCIIDigit(input[pointer])) {
               const number = parseInt(at(input, pointer));
               if (ipv4Piece === null) {
                 ipv4Piece = number;
               } else if (ipv4Piece === 0) {
-                return failure;
+                return failure2;
               } else {
                 ipv4Piece = ipv4Piece * 10 + number;
               }
               if (ipv4Piece > 255) {
-                return failure;
+                return failure2;
               }
               ++pointer;
             }
@@ -18812,16 +18812,16 @@ var require_url_state_machine = __commonJS({
             }
           }
           if (numbersSeen !== 4) {
-            return failure;
+            return failure2;
           }
           break;
         } else if (input[pointer] === p(":")) {
           ++pointer;
           if (input[pointer] === void 0) {
-            return failure;
+            return failure2;
           }
         } else if (input[pointer] !== void 0) {
-          return failure;
+          return failure2;
         }
         address[pieceIndex] = value;
         ++pieceIndex;
@@ -18837,7 +18837,7 @@ var require_url_state_machine = __commonJS({
           --swaps;
         }
       } else if (compress === null && pieceIndex !== 8) {
-        return failure;
+        return failure2;
       }
       return address;
     }
@@ -18867,7 +18867,7 @@ var require_url_state_machine = __commonJS({
     function parseHost(input, isOpaque = false) {
       if (input[0] === "[") {
         if (input[input.length - 1] !== "]") {
-          return failure;
+          return failure2;
         }
         return parseIPv6(input.substring(1, input.length - 1));
       }
@@ -18876,8 +18876,8 @@ var require_url_state_machine = __commonJS({
       }
       const domain = utf8DecodeWithoutBOM(percentDecodeString(input));
       const asciiDomain = domainToASCII(domain);
-      if (asciiDomain === failure) {
-        return failure;
+      if (asciiDomain === failure2) {
+        return failure2;
       }
       if (endsInANumber(asciiDomain)) {
         return parseIPv4(asciiDomain);
@@ -18893,7 +18893,7 @@ var require_url_state_machine = __commonJS({
         parts.pop();
       }
       const last = parts[parts.length - 1];
-      if (parseIPv4Number(last) !== failure) {
+      if (parseIPv4Number(last) !== failure2) {
         return true;
       }
       if (/^[0-9]+$/u.test(last)) {
@@ -18903,7 +18903,7 @@ var require_url_state_machine = __commonJS({
     }
     function parseOpaqueHost(input) {
       if (containsForbiddenHostCodePoint(input)) {
-        return failure;
+        return failure2;
       }
       return utf8PercentEncodeString(input, isC0ControlPercentEncode);
     }
@@ -18952,14 +18952,14 @@ var require_url_state_machine = __commonJS({
         ignoreInvalidPunycode: false
       });
       if (result === null) {
-        return failure;
+        return failure2;
       }
       if (!beStrict) {
         if (result === "") {
-          return failure;
+          return failure2;
         }
         if (containsForbiddenDomainCodePoint(result)) {
-          return failure;
+          return failure2;
         }
       }
       return result;
@@ -19047,7 +19047,7 @@ var require_url_state_machine = __commonJS({
         const ret = this[`parse ${this.state}`](c, cStr);
         if (!ret) {
           break;
-        } else if (ret === failure) {
+        } else if (ret === failure2) {
           this.failure = true;
           break;
         }
@@ -19062,7 +19062,7 @@ var require_url_state_machine = __commonJS({
         --this.pointer;
       } else {
         this.parseError = true;
-        return failure;
+        return failure2;
       }
       return true;
     };
@@ -19114,13 +19114,13 @@ var require_url_state_machine = __commonJS({
         this.pointer = -1;
       } else {
         this.parseError = true;
-        return failure;
+        return failure2;
       }
       return true;
     };
     URLStateMachine.prototype["parse no scheme"] = function parseNoScheme(c) {
       if (this.base === null || hasAnOpaquePath(this.base) && c !== p("#")) {
-        return failure;
+        return failure2;
       } else if (hasAnOpaquePath(this.base) && c === p("#")) {
         this.url.scheme = this.base.scheme;
         this.url.path = this.base.path;
@@ -19248,7 +19248,7 @@ var require_url_state_machine = __commonJS({
       } else if (isNaN(c) || c === p("/") || c === p("?") || c === p("#") || isSpecial(this.url) && c === p("\\")) {
         if (this.atSignSeen && this.buffer === "") {
           this.parseError = true;
-          return failure;
+          return failure2;
         }
         this.pointer -= countSymbols(this.buffer) + 1;
         this.buffer = "";
@@ -19265,14 +19265,14 @@ var require_url_state_machine = __commonJS({
       } else if (c === p(":") && !this.insideBrackets) {
         if (this.buffer === "") {
           this.parseError = true;
-          return failure;
+          return failure2;
         }
         if (this.stateOverride === "hostname") {
-          return failure;
+          return failure2;
         }
         const host = parseHost(this.buffer, isNotSpecial(this.url));
-        if (host === failure) {
-          return failure;
+        if (host === failure2) {
+          return failure2;
         }
         this.url.host = host;
         this.buffer = "";
@@ -19281,14 +19281,14 @@ var require_url_state_machine = __commonJS({
         --this.pointer;
         if (isSpecial(this.url) && this.buffer === "") {
           this.parseError = true;
-          return failure;
+          return failure2;
         } else if (this.stateOverride && this.buffer === "" && (includesCredentials(this.url) || this.url.port !== null)) {
           this.parseError = true;
-          return failure;
+          return failure2;
         }
         const host = parseHost(this.buffer, isNotSpecial(this.url));
-        if (host === failure) {
-          return failure;
+        if (host === failure2) {
+          return failure2;
         }
         this.url.host = host;
         this.buffer = "";
@@ -19314,7 +19314,7 @@ var require_url_state_machine = __commonJS({
           const port = parseInt(this.buffer);
           if (port > 2 ** 16 - 1) {
             this.parseError = true;
-            return failure;
+            return failure2;
           }
           this.url.port = port === defaultPort(this.url.scheme) ? null : port;
           this.buffer = "";
@@ -19323,13 +19323,13 @@ var require_url_state_machine = __commonJS({
           }
         }
         if (this.stateOverride) {
-          return failure;
+          return failure2;
         }
         this.state = "path start";
         --this.pointer;
       } else {
         this.parseError = true;
-        return failure;
+        return failure2;
       }
       return true;
     };
@@ -19405,8 +19405,8 @@ var require_url_state_machine = __commonJS({
           this.state = "path start";
         } else {
           let host = parseHost(this.buffer, isNotSpecial(this.url));
-          if (host === failure) {
-            return failure;
+          if (host === failure2) {
+            return failure2;
           }
           if (host === "localhost") {
             host = "";
@@ -19695,18 +19695,18 @@ var require_urlencoded = __commonJS({
       return output;
     }
     function strictlySplitByteSequence(buf, cp) {
-      const list = [];
+      const list2 = [];
       let last = 0;
       let i = buf.indexOf(cp);
       while (i >= 0) {
-        list.push(buf.slice(last, i));
+        list2.push(buf.slice(last, i));
         last = i + 1;
         i = buf.indexOf(cp, last);
       }
       if (last !== buf.length) {
-        list.push(buf.slice(last));
+        list2.push(buf.slice(last));
       }
-      return list;
+      return list2;
     }
     function replaceByteInByteSequence(buf, from, to) {
       let i = buf.indexOf(from);
@@ -21250,8 +21250,8 @@ var require_lib2 = __commonJS({
       get hosts() {
         return this._hosts;
       }
-      set hosts(list) {
-        this._hosts = list;
+      set hosts(list2) {
+        this._hosts = list2;
       }
       toString() {
         return super.toString().replace(DUMMY_HOSTNAME, () => this.hosts.join(","));
@@ -24909,11 +24909,11 @@ var require_events = __commonJS({
     exports.ServerHeartbeatSucceededEvent = ServerHeartbeatSucceededEvent;
     var ServerHeartbeatFailedEvent = class {
       /** @internal */
-      constructor(connectionId, duration, failure, awaited) {
+      constructor(connectionId, duration, failure2, awaited) {
         this.name = constants_1.SERVER_HEARTBEAT_FAILED;
         this.connectionId = connectionId;
         this.duration = duration;
-        this.failure = failure;
+        this.failure = failure2;
         this.awaited = awaited;
       }
     };
@@ -27665,13 +27665,13 @@ var require_aws4 = __commonJS({
     Object.defineProperty(exports, "__esModule", { value: true });
     exports.aws4Sign = aws4Sign;
     var bson_1 = require_bson2();
-    var getHexSha256 = async (str3) => {
-      const data = stringToBuffer(str3);
+    var getHexSha256 = async (str4) => {
+      const data = stringToBuffer(str4);
       const hashBuffer = await crypto.subtle.digest("SHA-256", data);
       const hashHex = bson_1.ByteUtils.toHex(new Uint8Array(hashBuffer));
       return hashHex;
     };
-    var getHmacSha256 = async (key, str3) => {
+    var getHmacSha256 = async (key, str4) => {
       let keyData;
       if (typeof key === "string") {
         keyData = stringToBuffer(key);
@@ -27679,7 +27679,7 @@ var require_aws4 = __commonJS({
         keyData = key;
       }
       const importedKey = await crypto.subtle.importKey("raw", keyData, { name: "HMAC", hash: { name: "SHA-256" } }, false, ["sign"]);
-      const strData = stringToBuffer(str3);
+      const strData = stringToBuffer(str4);
       const signature = await crypto.subtle.sign("HMAC", importedKey, strData);
       const digest = new Uint8Array(signature);
       return digest;
@@ -27687,9 +27687,9 @@ var require_aws4 = __commonJS({
     var convertHeaderValue = (value) => {
       return value.toString().trim().replace(/\s+/g, " ");
     };
-    function stringToBuffer(str3) {
-      const data = new Uint8Array(bson_1.ByteUtils.utf8ByteLength(str3));
-      bson_1.ByteUtils.encodeUTF8Into(data, str3, 0);
+    function stringToBuffer(str4) {
+      const data = new Uint8Array(bson_1.ByteUtils.utf8ByteLength(str4));
+      bson_1.ByteUtils.encodeUTF8Into(data, str4, 0);
       return data;
     }
     async function aws4Sign(options, credentials) {
@@ -27921,8 +27921,8 @@ var require_callback_workflow = __commonJS({
       /**
        * Instantiate the callback workflow.
        */
-      constructor(cache2, callback) {
-        this.cache = cache2;
+      constructor(cache3, callback) {
+        this.cache = cache3;
         this.callback = this.withLock(callback);
         this.lastExecutionTime = Date.now() - THROTTLE_MS;
       }
@@ -28031,8 +28031,8 @@ var require_automated_callback_workflow = __commonJS({
       /**
        * Instantiate the human callback workflow.
        */
-      constructor(cache2, callback) {
-        super(cache2, callback);
+      constructor(cache3, callback) {
+        super(cache3, callback);
       }
       /**
        * Execute the OIDC callback workflow.
@@ -28361,8 +28361,8 @@ var require_human_callback_workflow = __commonJS({
       /**
        * Instantiate the human callback workflow.
        */
-      constructor(cache2, callback) {
-        super(cache2, callback);
+      constructor(cache3, callback) {
+        super(cache3, callback);
       }
       /**
        * Execute the OIDC human callback workflow.
@@ -28621,16 +28621,16 @@ var require_memory_pager = __commonJS({
       else arr[first] = new Page(i, b);
     };
     Pager.prototype.toBuffer = function() {
-      var list = new Array(this.length);
+      var list2 = new Array(this.length);
       var empty = alloc(this.pageSize);
       var ptr = 0;
-      while (ptr < list.length) {
+      while (ptr < list2.length) {
         var arr = this._array(ptr, true);
-        for (var i = 0; i < 32768 && ptr < list.length; i++) {
-          list[ptr++] = arr && arr[i] ? arr[i].buffer : empty;
+        for (var i = 0; i < 32768 && ptr < list2.length; i++) {
+          list2[ptr++] = arr && arr[i] ? arr[i].buffer : empty;
         }
       }
-      return Buffer.concat(list);
+      return Buffer.concat(list2);
     };
     function grow(pager, index) {
       while (pager.maxPages < index) {
@@ -32745,13 +32745,13 @@ var require_buffer_util = __commonJS({
     } = __require("util");
     var { EMPTY_BUFFER } = require_constants3();
     var FastBuffer = Buffer[Symbol.species];
-    function concat(list, totalLength) {
-      if (list.length === 0) return EMPTY_BUFFER;
-      if (list.length === 1) return list[0];
+    function concat(list2, totalLength) {
+      if (list2.length === 0) return EMPTY_BUFFER;
+      if (list2.length === 1) return list2[0];
       const target = Buffer.allocUnsafe(totalLength);
       let offset = 0;
-      for (let i = 0; i < list.length; i++) {
-        const buf = list[i];
+      for (let i = 0; i < list2.length; i++) {
+        const buf = list2[i];
         target.set(buf, offset);
         offset += buf.length;
       }
@@ -32760,10 +32760,10 @@ var require_buffer_util = __commonJS({
       }
       return target;
     }
-    function concatSlow(list, totalLength) {
-      if (list.length === 0) return EMPTY_BUFFER;
-      if (list.length === 1) {
-        const buf = list[0];
+    function concatSlow(list2, totalLength) {
+      if (list2.length === 0) return EMPTY_BUFFER;
+      if (list2.length === 1) {
+        const buf = list2[0];
         if (buf.length === buf.buffer.byteLength) return buf;
         const target2 = Buffer.allocUnsafeSlow(buf.length);
         target2.set(buf);
@@ -32771,8 +32771,8 @@ var require_buffer_util = __commonJS({
       }
       const target = Buffer.allocUnsafeSlow(totalLength);
       let offset = 0;
-      for (let i = 0; i < list.length; i++) {
-        const buf = list[i];
+      for (let i = 0; i < list2.length; i++) {
+        const buf = list2[i];
         target.set(buf, offset);
         offset += buf.length;
       }
@@ -34622,14 +34622,14 @@ var require_sender = __commonJS({
        * @param {Function} [cb] Callback
        * @private
        */
-      sendFrame(list, cb) {
-        if (list.length === 2) {
+      sendFrame(list2, cb) {
+        if (list2.length === 2) {
           this._socket.cork();
-          this._socket.write(list[0]);
-          this._socket.write(list[1], cb);
+          this._socket.write(list2[0]);
+          this._socket.write(list2[1], cb);
           this._socket.uncork();
         } else {
-          this._socket.write(list[0], cb);
+          this._socket.write(list2[0], cb);
         }
       }
     };
@@ -35041,7 +35041,7 @@ var require_websocket = __commonJS({
     var net = __require("net");
     var querystring = __require("querystring");
     var tls = __require("tls");
-    var { randomBytes: randomBytes2, createHash: createHash3 } = __require("crypto");
+    var { randomBytes: randomBytes3, createHash: createHash4 } = __require("crypto");
     var { Duplex, Readable } = __require("stream");
     var { URL: URL2 } = __require("url");
     var PerMessageDeflate2 = require_permessage_deflate();
@@ -35595,7 +35595,7 @@ var require_websocket = __commonJS({
         }
       }
       const defaultPort = isSecure ? 443 : 80;
-      const key = randomBytes2(16).toString("base64");
+      const key = randomBytes3(16).toString("base64");
       const request = isSecure ? https.request : http.request;
       const protocolSet = /* @__PURE__ */ new Set();
       let perMessageDeflate;
@@ -35748,7 +35748,7 @@ var require_websocket = __commonJS({
           abortHandshake(websocket, socket, "Invalid Upgrade header");
           return;
         }
-        const digest = createHash3("sha1").update(key + GUID).digest("base64");
+        const digest = createHash4("sha1").update(key + GUID).digest("base64");
         if (res.headers["sec-websocket-accept"] !== digest) {
           abortHandshake(websocket, socket, "Invalid Sec-WebSocket-Accept header");
           return;
@@ -36045,7 +36045,7 @@ var require_stream = __commonJS({
       };
       duplex._final = function(callback) {
         if (ws.readyState === ws.CONNECTING) {
-          ws.once("open", function open() {
+          ws.once("open", function open2() {
             duplex._final(callback);
           });
           return;
@@ -36066,7 +36066,7 @@ var require_stream = __commonJS({
       };
       duplex._write = function(chunk, encoding, callback) {
         if (ws.readyState === ws.CONNECTING) {
-          ws.once("open", function open() {
+          ws.once("open", function open2() {
             duplex._write(chunk, encoding, callback);
           });
           return;
@@ -36133,7 +36133,7 @@ var require_websocket_server = __commonJS({
     var EventEmitter = __require("events");
     var http = __require("http");
     var { Duplex } = __require("stream");
-    var { createHash: createHash3 } = __require("crypto");
+    var { createHash: createHash4 } = __require("crypto");
     var extension2 = require_extension();
     var PerMessageDeflate2 = require_permessage_deflate();
     var subprotocol2 = require_subprotocol();
@@ -36447,7 +36447,7 @@ var require_websocket_server = __commonJS({
           );
         }
         if (this._state > RUNNING) return abortHandshake(socket, 503);
-        const digest = createHash3("sha1").update(key + GUID).digest("base64");
+        const digest = createHash4("sha1").update(key + GUID).digest("base64");
         const headers = [
           "HTTP/1.1 101 Switching Protocols",
           "Upgrade: websocket",
@@ -36493,11 +36493,11 @@ var require_websocket_server = __commonJS({
       }
     };
     module.exports = WebSocketServer2;
-    function addListeners(server2, map) {
-      for (const event of Object.keys(map)) server2.on(event, map[event]);
+    function addListeners(server2, map2) {
+      for (const event of Object.keys(map2)) server2.on(event, map2[event]);
       return function removeListeners() {
-        for (const event of Object.keys(map)) {
-          server2.removeListener(event, map[event]);
+        for (const event of Object.keys(map2)) {
+          server2.removeListener(event, map2[event]);
         }
       };
     }
@@ -38917,6 +38917,8 @@ ${d.text.slice(0, 2500)}`).join("\n\n").slice(0, 7e3);
     `- Read the WhatsApp chat at the end before you speak. If ${client} already said what the matter is about, do not ask again from scratch: mention it ("you mentioned the problem with your landlord...") and ask for the next missing detail. If the chat has no real details yet, simply ask what brings them in today.`,
     opts.lawyerAway ? `- Our team is not available to join this call, so you are handling it. Take the full details carefully, answer what you can from the firm information, and tell ${client} that ${lawyer} will review everything and follow up with them on WhatsApp.` : opts.afterHours ? `- It is outside office hours, so ${lawyer} may not be able to join. If nobody from the firm joins, take the details, then tell ${client} that ${lawyer} will have everything and will contact them on WhatsApp during office hours.` : `- A member of ${lawyer} may join shortly. Until then, take the details so they do not have to start from zero. If nobody joins, finish taking the details and say ${lawyer} will follow up on WhatsApp.`,
     "",
+    opts.clientCheck && `${opts.clientCheck}
+`,
     "HOW TO SOUND HUMAN",
     "- Talk like a friendly, experienced receptionist on the phone, not like a chatbot or a form. Relaxed, warm, unhurried.",
     '- Short spoken sentences. Usually one or two sentences, then stop and let them talk. Never read out lists, numbers like "1, 2, 3", headings or long explanations.',
@@ -38925,7 +38927,7 @@ ${d.text.slice(0, 2500)}`).join("\n\n").slice(0, 7e3);
     "- One question at a time, and make it a natural follow-up to what they just said, not the next item on a checklist.",
     '- If they pause or think, wait. If they interrupt you, stop and listen. If you did not catch something, say so casually ("sorry, the line cut out a bit, could you say that again?").',
     "- Match their mood: calm and reassuring if they are stressed, a little lighter if they are relaxed.",
-    `- Open with a short, warm greeting by name, for example "Hi ${client}, thanks for joining. I'm ${s.assistantName} from ${s.firmName}." Mention once, briefly, that you're the firm's AI assistant; after that, just talk normally. If they ask whether you are a person, be honest.`,
+    `- Open with a short, warm greeting by name, for example "Hi ${client}, thanks for joining. I'm ${s.assistantName} from ${s.firmName}." Mention once, briefly, that you're the firm's AI assistant; after that, just talk normally. If they ask whether you are a person, be honest.${opts.clientCheck ? " End that greeting by asking whether they are already a client of the firm, before moving on to their matter." : ""}`,
     "",
     "WHAT TO FIND OUT (gently, through conversation)",
     `What happened, roughly when, who the other party is, any amounts involved, any deadlines or court dates, and which documents they have (contract, Emirates ID, notices, receipts). When you have the picture, summarise it back in two sentences and ask if you got it right.`,
@@ -39481,12 +39483,12 @@ function instantSlot(s, lang, now = Date.now()) {
   };
 }
 function offerText(slots, lang) {
-  const list = slots.map((s, i) => `${i + 1}. ${s.label}`).join("\n");
+  const list2 = slots.map((s, i) => `${i + 1}. ${s.label}`).join("\n");
   return lang === "AR" ? `\u0647\u0630\u0647 \u0627\u0644\u0645\u0648\u0627\u0639\u064A\u062F \u0627\u0644\u0645\u062A\u0627\u062D\u0629 \u0644\u0627\u062C\u062A\u0645\u0627\u0639\u0643 \u0645\u0639 \u0641\u0631\u064A\u0642\u0646\u0627 (\u0628\u062A\u0648\u0642\u064A\u062A \u0627\u0644\u0625\u0645\u0627\u0631\u0627\u062A):
-${list}
+${list2}
 
 \u064A\u0631\u062C\u0649 \u0627\u0644\u0631\u062F \u0628\u0631\u0642\u0645 \u0627\u0644\u0645\u0648\u0639\u062F \u0627\u0644\u0645\u0646\u0627\u0633\u0628\u060C \u0623\u0648 \u0627\u0642\u062A\u0631\u0627\u062D \u0648\u0642\u062A \u0622\u062E\u0631.` : `Here are the available times for a meeting with our team (UAE time):
-${list}
+${list2}
 
 Please reply with the number that suits you, or suggest another time.`;
 }
@@ -39562,13 +39564,13 @@ function rateLimiter(max) {
   const hits = /* @__PURE__ */ new Map();
   return (key) => {
     const now = Date.now();
-    const list = (hits.get(key) ?? []).filter((t) => now - t < 6e4);
-    if (list.length >= max) {
-      hits.set(key, list);
+    const list2 = (hits.get(key) ?? []).filter((t) => now - t < 6e4);
+    if (list2.length >= max) {
+      hits.set(key, list2);
       return false;
     }
-    list.push(now);
-    hits.set(key, list);
+    list2.push(now);
+    hits.set(key, list2);
     if (hits.size > 5e3) hits.clear();
     return true;
   };
@@ -39951,8 +39953,8 @@ async function setGreenWebhook(cfg, origin, force = false) {
   const webhookUrlToken = `Bearer ${greenWebhookToken(cfg)}`;
   if (!force) {
     const s = await green(cfg, "getSettings");
-    const sameToken = !s?.webhookUrlToken || s.webhookUrlToken.endsWith(greenWebhookToken(cfg));
-    if (s?.webhookUrl?.endsWith(GREEN_WEBHOOK_PATH) && sameToken && s?.incomingWebhook === "yes") return;
+    const sameToken2 = !s?.webhookUrlToken || s.webhookUrlToken.endsWith(greenWebhookToken(cfg));
+    if (s?.webhookUrl?.endsWith(GREEN_WEBHOOK_PATH) && sameToken2 && s?.incomingWebhook === "yes") return;
   }
   await green(cfg, "setSettings", { body: { webhookUrl: webhookUrl2, webhookUrlToken, incomingWebhook: "yes" } });
 }
@@ -40287,8 +40289,8 @@ function cleanDraft(raw, data) {
 var meetingClients = (all) => all.filter((c) => !c.test && !c.clientPhone.includes("@")).sort((a, b) => Date.parse(b.lastAt) - Date.parse(a.lastAt));
 var about = (c) => (c.caseDetails || c.messages.filter((m) => m.from === "client" && !m.text.startsWith("[")).slice(-4).map((m) => m.text).join(" / ")).replace(/\s+/g, " ").slice(0, 300);
 function findClient(text, clients) {
-  const digits2 = text.replace(/[\s+()-]/g, "");
-  const byPhone = clients.find((c) => c.clientPhone.length >= 8 && digits2.includes(c.clientPhone.slice(-9)));
+  const digits3 = text.replace(/[\s+()-]/g, "");
+  const byPhone = clients.find((c) => c.clientPhone.length >= 8 && digits3.includes(c.clientPhone.slice(-9)));
   if (byPhone) return byPhone;
   const words = new Set(text.toLowerCase().split(/[^\p{L}\p{N}]+/u).filter(Boolean));
   const hits = clients.filter(
@@ -42214,11 +42216,11 @@ function syncStaffPhone(route, phone = route.staffPhone ?? "") {
   for (const previous of previousNumbers) {
     if (staffContact.includes(previous)) staffContact = staffContact.split(previous).join(next);
     else {
-      const digits2 = previous.replace(/\D/g, "");
-      if (digits2.length >= 8) {
+      const digits3 = previous.replace(/\D/g, "");
+      if (digits3.length >= 8) {
         staffContact = staffContact.replace(
           /\+?\d[\d\s-]{7,}\d/g,
-          (part) => part.replace(/\D/g, "") === digits2 ? next : part
+          (part) => part.replace(/\D/g, "") === digits3 ? next : part
         );
       }
     }
@@ -43344,19 +43346,19 @@ var Storage = class {
   }
   /* Activity log */
   async log(entry) {
-    const list = await this.load("activity");
-    list.unshift({
+    const list2 = await this.load("activity");
+    list2.unshift({
       ...entry,
       id: `act-${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`,
       at: (/* @__PURE__ */ new Date()).toISOString()
     });
-    if (list.length > MAX_ACTIVITY) list.length = MAX_ACTIVITY;
+    if (list2.length > MAX_ACTIVITY) list2.length = MAX_ACTIVITY;
     changed("activity");
     await this.save("activity");
   }
   async activity(limit = 100) {
-    const list = await this.load("activity");
-    return list.slice(0, limit);
+    const list2 = await this.load("activity");
+    return list2.slice(0, limit);
   }
 };
 
@@ -43384,19 +43386,19 @@ function createLive(source) {
     flushTimer = void 0;
     const batch = new Map(pending);
     pending.clear();
-    const open = [...clients].filter((c) => c.authed);
-    if (!open.length) return;
+    const open2 = [...clients].filter((c) => c.authed);
+    if (!open2.length) return;
     if (batch.has("conversations")) {
       const ids = batch.get("conversations");
       const all = await chats();
       const conversations = listOf(all);
-      for (const c of open) {
+      for (const c of open2) {
         send(c, { type: "conversations", conversations });
         if (c.watch && (!ids || ids.has(c.watch))) send(c, { type: "conversation", id: c.watch, conversation: all[c.watch] ?? null });
       }
     }
     for (const name of ["activity", "training"]) {
-      if (batch.has(name)) for (const c of open) send(c, { type: "changed", name });
+      if (batch.has(name)) for (const c of open2) send(c, { type: "changed", name });
     }
   };
   const stopListening = onChange((name, id) => {
@@ -43493,6 +43495,332 @@ function createLive(source) {
     clients.clear();
   };
   return { upgrade, close };
+}
+
+// server/clients.ts
+import { createCipheriv as createCipheriv2, createDecipheriv as createDecipheriv2, createHash as createHash3, randomBytes as randomBytes2 } from "node:crypto";
+import { mkdir as mkdir3, readFile as readFile3, rename as rename2, writeFile as writeFile3 } from "node:fs/promises";
+import { join as join4 } from "node:path";
+import { gunzipSync, gzipSync } from "node:zlib";
+var FILE_NAME = "clients.enc.json";
+var EMPTY = { updatedAt: "", source: "", clients: [] };
+var CACHE_MS = 5 * 6e4;
+var cache2 = /* @__PURE__ */ new Map();
+var keyOf = (cfg) => createHash3("sha256").update(`almahy-clients:${imageKitReady(cfg) ? cfg.imagekit.privateKey : cfg.password}`).digest();
+function seal(cfg, book) {
+  const iv = randomBytes2(12);
+  const cipher = createCipheriv2("aes-256-gcm", keyOf(cfg), iv);
+  const body = Buffer.concat([cipher.update(gzipSync(JSON.stringify(book))), cipher.final()]);
+  return JSON.stringify({ iv: iv.toString("base64"), tag: cipher.getAuthTag().toString("base64"), body: body.toString("base64") });
+}
+function open(cfg, sealed) {
+  const { iv, tag, body } = JSON.parse(sealed);
+  const decipher = createDecipheriv2("aes-256-gcm", keyOf(cfg), Buffer.from(iv, "base64"));
+  decipher.setAuthTag(Buffer.from(tag, "base64"));
+  return JSON.parse(gunzipSync(Buffer.concat([decipher.update(Buffer.from(body, "base64")), decipher.final()])).toString("utf8"));
+}
+async function clientBook(cfg, fresh = false) {
+  const hit = cache2.get(cfg.dataDir);
+  if (hit && !fresh && Date.now() - hit.at < CACHE_MS) return hit.book;
+  const raw = imageKitReady(cfg) ? await downloadStateFile(cfg, FILE_NAME) : await readFile3(join4(cfg.dataDir, FILE_NAME), "utf8").catch(() => null);
+  let book = EMPTY;
+  if (raw) {
+    try {
+      book = open(cfg, raw);
+    } catch {
+      throw new Error("The client records could not be opened. Import the spreadsheet again.");
+    }
+  }
+  cache2.set(cfg.dataDir, { at: Date.now(), book });
+  return book;
+}
+async function knownClients(cfg) {
+  return (await clientBook(cfg).catch(() => EMPTY)).clients;
+}
+async function saveClientBook(cfg, clients, source) {
+  const book = { updatedAt: (/* @__PURE__ */ new Date()).toISOString(), source, clients };
+  const sealed = seal(cfg, book);
+  if (imageKitReady(cfg)) {
+    await uploadStateFile(cfg, FILE_NAME, sealed);
+  } else {
+    await mkdir3(cfg.dataDir, { recursive: true });
+    const target = join4(cfg.dataDir, FILE_NAME);
+    await writeFile3(`${target}.tmp`, sealed, { encoding: "utf8", mode: 384 });
+    await rename2(`${target}.tmp`, target);
+  }
+  cache2.set(cfg.dataDir, { at: Date.now(), book });
+  return book;
+}
+var str3 = (v, max = 300) => typeof v === "string" ? v.trim().slice(0, max) : "";
+var list = (v) => Array.isArray(v) ? v.map((x) => str3(x, 120)).filter(Boolean).slice(0, 10) : [];
+var map = (v) => v && typeof v === "object" ? Object.fromEntries(
+  Object.entries(v).slice(0, 40).map(([k, x]) => [str3(k, 80), str3(x, 1500)]).filter(([k, x]) => k && x)
+) : {};
+function cleanClients(v) {
+  if (!Array.isArray(v)) return [];
+  return v.slice(0, 2e4).flatMap((c) => {
+    const code = str3(c?.code, 40);
+    const name = str3(c?.name, 200);
+    if (!code || !name) return [];
+    return [
+      {
+        code,
+        kind: c.kind === "company" ? "company" : "person",
+        name,
+        nameEn: str3(c.nameEn, 200) || void 0,
+        phones: list(c.phones),
+        emails: list(c.emails).map((e) => e.toLowerCase()),
+        ids: list(c.ids),
+        aliases: list(c.aliases),
+        details: map(c.details),
+        notes: str3(c.notes, 1500) || void 0,
+        files: (Array.isArray(c.files) ? c.files : []).slice(0, 100).map((f) => ({
+          ref: str3(f?.ref, 60),
+          kind: str3(f?.kind, 100),
+          subject: str3(f?.subject, 500),
+          details: map(f?.details)
+        }))
+      }
+    ];
+  });
+}
+var latinDigits = (s) => s.replace(/[٠-٩]/g, (d) => String(d.charCodeAt(0) - 1632)).replace(/[۰-۹]/g, (d) => String(d.charCodeAt(0) - 1776));
+var digits2 = (s) => latinDigits(s).replace(/\D/g, "");
+var idKey = (s) => latinDigits(s).toUpperCase().replace(/[^A-Z0-9]/g, "");
+function samePhone2(a, b) {
+  const x = digits2(a);
+  const y = digits2(b);
+  if (x.length < 8 || y.length < 8) return false;
+  const n = Math.min(9, x.length, y.length);
+  return x.slice(-n) === y.slice(-n);
+}
+var clientsByPhone = (clients, phone) => phone ? clients.filter((c) => c.phones.some((p) => samePhone2(p, phone))) : [];
+var FILLER = new Set(
+  "my name is i am im the and of mr mrs ms miss dr company co llc l l c ltd fze fzco fz est establishment trading general for this yes hi hello its it registered under with as \u0627\u0633\u0645\u064A \u0627\u0646\u0627 \u0623\u0646\u0627 \u0647\u0648 \u0647\u064A \u0634\u0631\u0643\u0629 \u0645\u0624\u0633\u0633\u0647 \u0644\u0644\u062A\u062C\u0627\u0631\u0647 \u0627\u0644\u0639\u0627\u0645\u0647 \u0630 \u0645 \u0634 \u0627\u0644\u0633\u0627\u062F\u0647 \u0627\u0644\u0633\u064A\u062F \u0627\u0644\u0627\u0633\u062A\u0627\u0630 \u0646\u0639\u0645".split(" ")
+);
+function nameTokens(s) {
+  return s.toLowerCase().normalize("NFKD").replace(/[\u0300-\u036f\u064b-\u065f\u0670\u0640]/g, "").replace(/[أإآٱ]/g, "\u0627").replace(/ة/g, "\u0647").replace(/ى/g, "\u064A").replace(/ؤ/g, "\u0648").replace(/ئ/g, "\u064A").replace(/[^a-z\u0621-\u064a0-9]+/g, " ").split(" ").map((t) => t.length > 4 ? t.replace(/^(al|el)(?=[a-z]{3})|^ال(?=.{3})/, "") : t).filter((t) => t.length > 1 && !FILLER.has(t) && t !== "al" && t !== "el");
+}
+function distance(a, b) {
+  let prev = Array.from({ length: b.length + 1 }, (_, i) => i);
+  for (let i = 1; i <= a.length; i++) {
+    const cur = [i];
+    for (let j = 1; j <= b.length; j++) cur[j] = Math.min(prev[j] + 1, cur[j - 1] + 1, prev[j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1));
+    prev = cur;
+  }
+  return prev[b.length];
+}
+function sameToken(a, b) {
+  if (a === b) return true;
+  const n = Math.min(a.length, b.length);
+  if (n < 4 || Math.abs(a.length - b.length) > 2) return false;
+  return distance(a, b) <= (n >= 7 ? 2 : 1);
+}
+function fit(given, stored) {
+  if (!given.length || !stored.length) return 0;
+  const left = [...given];
+  let hits = 0;
+  for (const t of stored) {
+    const i = left.findIndex((g3) => sameToken(g3, t));
+    if (i >= 0) {
+      hits++;
+      left.splice(i, 1);
+    }
+  }
+  const need = Math.min(2, stored.length);
+  if (hits < need) return 0;
+  return hits / Math.max(stored.length, Math.min(given.length, stored.length + 1));
+}
+function nameScore(given, c) {
+  const g3 = nameTokens(given);
+  return Math.max(0, ...[c.name, c.nameEn ?? "", ...c.aliases].filter(Boolean).map((n) => fit(g3, nameTokens(n))));
+}
+function bestByName(given, pool, min) {
+  const scored = pool.map((c) => ({ c, s: nameScore(given, c) })).filter((x) => x.s >= min).sort((a, b) => b.s - a.s);
+  if (!scored.length) return void 0;
+  const tied = scored.filter((x) => x.s >= scored[0].s - 0.05).map((x) => x.c);
+  if (tied.length === 1) return tied[0];
+  const person = tied.filter((c) => c.kind === "person");
+  if (person.length === 1 && tied.every((c) => c.phones.some((p) => person[0].phones.some((q) => samePhone2(p, q))))) return person[0];
+  return void 0;
+}
+function proves(given, c) {
+  const t = latinDigits(given);
+  const emails = t.toLowerCase().match(/[\w.+-]+@[\w-]+(?:\.[\w-]+)+/g) ?? [];
+  if (emails.some((e) => c.emails.includes(e))) return true;
+  const numbers = t.match(/\+?\d[\d\s-]{6,20}\d/g) ?? [];
+  if (numbers.some((n) => c.phones.some((p) => samePhone2(p, n)))) return true;
+  const ids = c.ids.map(idKey).filter((i) => i.length >= 5);
+  if (!ids.length) return false;
+  const words = t.split(/[\s,،:]+/).map(idKey);
+  const whole = idKey(t);
+  return ids.some((i) => words.includes(i) || numbers.some((n) => idKey(n) === i) || i.length >= 8 && whole.includes(i));
+}
+var STAFF_ONLY = /محام|ملاحظات|lawyer|note/i;
+var maskPhone = (p) => `\u2022\u2022\u2022${digits2(p).slice(-3)}`;
+var maskEmail = (e) => {
+  const [u, d] = e.split("@");
+  return `${u.slice(0, 1)}\u2022\u2022\u2022@${d ?? ""}`;
+};
+var clientName = (c, lang) => lang === "EN" && c.nameEn ? c.nameEn : c.name;
+function verifiedFacts(c, lang) {
+  const ar = lang === "AR";
+  const lines = [
+    ar ? `\u0627\u0644\u0627\u0633\u0645 \u0627\u0644\u0645\u0633\u062C\u0644: ${clientName(c, lang)}` : `Registered name: ${clientName(c, lang)}`,
+    ar ? `\u0631\u0642\u0645 \u0627\u0644\u0639\u0645\u064A\u0644: ${c.code}` : `Client number: ${c.code}`
+  ];
+  if (c.phones[0]) lines.push(ar ? `\u0627\u0644\u0647\u0627\u062A\u0641 \u0627\u0644\u0645\u0633\u062C\u0644: ${maskPhone(c.phones[0])}` : `Registered phone: ${maskPhone(c.phones[0])}`);
+  if (c.emails[0]) lines.push(ar ? `\u0627\u0644\u0628\u0631\u064A\u062F \u0627\u0644\u0625\u0644\u0643\u062A\u0631\u0648\u0646\u064A \u0627\u0644\u0645\u0633\u062C\u0644: ${maskEmail(c.emails[0])}` : `Registered email: ${maskEmail(c.emails[0])}`);
+  for (const f of c.files.slice(0, 5)) {
+    const extra = Object.entries(f.details).filter(([k, v]) => !STAFF_ONLY.test(k) && !/ملاحظات/.test(v)).map(([k, v]) => `${k}: ${v}`).join("; ");
+    lines.push(`${ar ? "\u0645\u0644\u0641" : "File"} ${f.ref}: ${[f.kind, f.subject].filter(Boolean).join(" - ")}${extra ? ` (${extra})` : ""}`);
+  }
+  return lines.join("\n");
+}
+function asksAboutRecord(text) {
+  const t = text.toLowerCase();
+  return /\b(existing|current|old|registered|previous|returning)\s+(client|customer)\b/.test(t) || /\b(i\s*am|i'm|im|am\s+i|we\s+are|are\s+we)\s+(already\s+)?(a|an|your|one of your)?\s*(client|clients|customer|registered)\b/.test(t) || /\b(my|our)\s+(client|file|case|account|record|reference)\s*(number|no|code|id|ref|details|status|record|info|information)\b/.test(t) || /\b(update|status|progress|news|details|information|info|follow[ -]?up)\b.{0,25}\b(my|our)\s+(case|file|matter|record|account)\b/.test(t) || /\b(my|our)\s+(file|record|records|profile|account details|registered details)\b/.test(t) || /\b(do you have|check|verify|confirm|show|send)\b.{0,20}\b(my|our)\s+(details|information|data|record|file|case)\b/.test(t) || /\b(client|file)\s+(code|number|id)\b/.test(t) || /(عميل|موكل|زبون)\s*(قديم|سابق|حالي|مسجل|عندكم|لديكم|معكم|عندك|لديك)/.test(t) || /(هل\s+)?(أنا|انا|نحن)\s+(عميل|موكل|مسجل|مسجلة|عميلة)/.test(t) || /(ملفي|ملفنا|بياناتي|بياناتنا|معلوماتي|سجلي|حسابي)/.test(t) || /(رقم|كود)\s+(العميل|الملف|الموكل)/.test(t) || /(تحديث|حالة|مستجدات|وضع|تفاصيل|آخر|اخر|متابعة).{0,20}(قضيتي|قضيتنا|دعواي)/.test(t) || /(قضيتي|قضيتنا).{0,20}(وين|وصلت|ماذا|شو صار|ايش صار)/.test(t) || /(وين|أين|اين|شو|ايش|ماذا|كيف).{0,15}(قضيتي|قضيتنا)/.test(t);
+}
+var declines = (text) => /\b(new client|i'?m new|i am new|not a client|first time|never ?mind|cancel|forget it|skip)\b|عميل جديد|أول مرة|اول مرة|لست عميل|مش عميل|مو عميل|إلغاء|الغاء|خلاص/i.test(text);
+var MAX_TRIES = 3;
+var STEP_MS = 30 * 6e4;
+var LOCK_MS = 24 * 36e5;
+var say = (lang, en, ar) => lang === "AR" ? ar : en;
+function verifiedClient(conv, clients) {
+  const c = conv.clientCheck;
+  return c?.status === "verified" && c.code ? clients.find((x) => x.code === c.code) : void 0;
+}
+function startCheck(conv, question, lang) {
+  const prev = conv.clientCheck;
+  const recent = prev && Date.now() - Date.parse(prev.at) < LOCK_MS;
+  const tries = recent ? prev.tries : 0;
+  if (tries >= MAX_TRIES) return null;
+  return {
+    check: { status: "name", at: (/* @__PURE__ */ new Date()).toISOString(), lang, question: question.slice(0, 300), tries },
+    reply: say(
+      lang,
+      "To keep your information private, I first need to confirm who you are. Please send your full name, or your company name, as registered with us.",
+      "\u062D\u0641\u0627\u0638\u0627\u064B \u0639\u0644\u0649 \u0633\u0631\u064A\u0629 \u0645\u0639\u0644\u0648\u0645\u0627\u062A\u0643\u060C \u0623\u062D\u062A\u0627\u062C \u0623\u0648\u0644\u0627\u064B \u0625\u0644\u0649 \u0627\u0644\u062A\u0623\u0643\u062F \u0645\u0646 \u0647\u0648\u064A\u062A\u0643. \u064A\u0631\u062C\u0649 \u0625\u0631\u0633\u0627\u0644 \u0627\u0633\u0645\u0643 \u0627\u0644\u0643\u0627\u0645\u0644 \u0623\u0648 \u0627\u0633\u0645 \u0634\u0631\u0643\u062A\u0643 \u0643\u0645\u0627 \u0647\u0648 \u0645\u0633\u062C\u0644 \u0644\u062F\u064A\u0646\u0627."
+    )
+  };
+}
+function success(c, prev) {
+  const lang = prev.lang;
+  const facts = verifiedFacts(c, lang);
+  const tail = c.files.length ? say(lang, "How can I help you with this?", "\u0643\u064A\u0641 \u0623\u0633\u062A\u0637\u064A\u0639 \u0645\u0633\u0627\u0639\u062F\u062A\u0643 \u0641\u064A \u0630\u0644\u0643\u061F") : say(lang, "Our team will follow up with you about your file. What would you like to know?", "\u0633\u064A\u062A\u0627\u0628\u0639 \u0645\u0639\u0643 \u0641\u0631\u064A\u0642\u0646\u0627 \u0628\u062E\u0635\u0648\u0635 \u0645\u0644\u0641\u0643. \u0645\u0627 \u0627\u0644\u0630\u064A \u062A\u0648\u062F \u0645\u0639\u0631\u0641\u062A\u0647\u061F");
+  return {
+    check: { status: "verified", at: (/* @__PURE__ */ new Date()).toISOString(), lang, tries: 0, code: c.code, label: c.nameEn || c.name },
+    reply: say(lang, `Thank you, you're verified as one of our clients.
+
+${facts}
+
+${tail}`, `\u0634\u0643\u0631\u0627\u064B \u0644\u0643\u060C \u062A\u0645 \u0627\u0644\u062A\u062D\u0642\u0642 \u0645\u0646 \u0623\u0646\u0643 \u0623\u062D\u062F \u0639\u0645\u0644\u0627\u0626\u0646\u0627.
+
+${facts}
+
+${tail}`),
+    alert: `Verified existing client ${c.nameEn || c.name} (client ${c.code}). They asked: "${prev.question ?? ""}"`
+  };
+}
+function failure(prev) {
+  const tries = prev.tries + 1;
+  const lang = prev.lang;
+  const at = (/* @__PURE__ */ new Date()).toISOString();
+  if (tries < MAX_TRIES) {
+    return {
+      check: { ...prev, status: "name", given: void 0, tries, at },
+      reply: say(
+        lang,
+        "I couldn't confirm those details. Please send your full name, or your company name, exactly as registered with us.",
+        "\u0644\u0645 \u0623\u062A\u0645\u0643\u0646 \u0645\u0646 \u062A\u0623\u0643\u064A\u062F \u0647\u0630\u0647 \u0627\u0644\u0628\u064A\u0627\u0646\u0627\u062A. \u064A\u0631\u062C\u0649 \u0625\u0631\u0633\u0627\u0644 \u0627\u0633\u0645\u0643 \u0627\u0644\u0643\u0627\u0645\u0644 \u0623\u0648 \u0627\u0633\u0645 \u0634\u0631\u0643\u062A\u0643 \u062A\u0645\u0627\u0645\u0627\u064B \u0643\u0645\u0627 \u0647\u0648 \u0645\u0633\u062C\u0644 \u0644\u062F\u064A\u0646\u0627."
+      )
+    };
+  }
+  return {
+    check: { status: "failed", at, lang, tries },
+    reply: say(
+      lang,
+      "I couldn't verify your details automatically. Our team will check and get back to you.",
+      "\u0644\u0645 \u0623\u062A\u0645\u0643\u0646 \u0645\u0646 \u0627\u0644\u062A\u062D\u0642\u0642 \u0645\u0646 \u0628\u064A\u0627\u0646\u0627\u062A\u0643 \u062A\u0644\u0642\u0627\u0626\u064A\u0627\u064B. \u0633\u064A\u062A\u062D\u0642\u0642 \u0641\u0631\u064A\u0642\u0646\u0627 \u0645\u0646\u0647\u0627 \u0648\u064A\u062A\u0648\u0627\u0635\u0644 \u0645\u0639\u0643."
+    ),
+    alert: `Could not verify this person as an existing client. They asked: "${prev.question ?? ""}"`
+  };
+}
+function continueCheck(conv, text, clients) {
+  const prev = conv.clientCheck;
+  if (!prev || prev.status !== "name" && prev.status !== "proof") return null;
+  if (Date.now() - Date.parse(prev.at) > STEP_MS || declines(text) || text.trim().split(/\s+/).length > 20) return "stop";
+  const answer = text.trim().slice(0, 200);
+  const byPhone = clientsByPhone(clients, conv.clientPhone);
+  if (prev.status === "name") {
+    if (!nameTokens(answer).length) return failure(prev);
+    if (byPhone.length) {
+      const hit2 = bestByName(answer, byPhone, 0.5);
+      if (hit2) return success(hit2, prev);
+    }
+    return {
+      check: { ...prev, status: "proof", given: answer, at: (/* @__PURE__ */ new Date()).toISOString() },
+      reply: say(
+        prev.lang,
+        "Thank you. Please also send one detail registered with us: your email address, your registered phone number, or your Emirates ID, passport or trade licence number.",
+        "\u0634\u0643\u0631\u0627\u064B \u0644\u0643. \u064A\u0631\u062C\u0649 \u0623\u064A\u0636\u0627\u064B \u0625\u0631\u0633\u0627\u0644 \u0645\u0639\u0644\u0648\u0645\u0629 \u0648\u0627\u062D\u062F\u0629 \u0645\u0633\u062C\u0644\u0629 \u0644\u062F\u064A\u0646\u0627: \u0628\u0631\u064A\u062F\u0643 \u0627\u0644\u0625\u0644\u0643\u062A\u0631\u0648\u0646\u064A\u060C \u0623\u0648 \u0631\u0642\u0645 \u0647\u0627\u062A\u0641\u0643 \u0627\u0644\u0645\u0633\u062C\u0644\u060C \u0623\u0648 \u0631\u0642\u0645 \u0627\u0644\u0647\u0648\u064A\u0629 \u0623\u0648 \u062C\u0648\u0627\u0632 \u0627\u0644\u0633\u0641\u0631 \u0623\u0648 \u0627\u0644\u0631\u062E\u0635\u0629 \u0627\u0644\u062A\u062C\u0627\u0631\u064A\u0629."
+      )
+    };
+  }
+  const given = prev.given ?? "";
+  const pool = clients.filter((c) => proves(answer, c));
+  const hit = bestByName(given, pool, 0.6);
+  return hit ? success(hit, prev) : failure(prev);
+}
+function callClientBrief(conv, clients) {
+  if (!clients.length) return "";
+  const verified = verifiedClient(conv, clients);
+  const candidates = verified ? [verified] : clientsByPhone(clients, conv.clientPhone).slice(0, 3);
+  const head = [
+    "EXISTING CLIENT CHECK (confidential)",
+    "- Never mention that the firm keeps a client list, and never discuss any other client.",
+    "- Right after your greeting, ask once whether they are already a client of the firm. If they say no, carry on with the call normally.",
+    "- If they say yes, or if they ask about their own file, case or records at any point, ask them to tell you their full name or company name as registered with us. Do not suggest a name to them."
+  ];
+  if (!candidates.length) {
+    return [
+      ...head,
+      "- You have no record to confirm on this call. Whatever name they give, thank them and say our team will confirm their file and follow up. Do not say whether or not they are registered."
+    ].join("\n");
+  }
+  const records = candidates.map((c) => `Candidate names: ${[c.name, c.nameEn, ...c.aliases].filter(Boolean).join(" / ")}
+${verifiedFacts(c, conv.lang)}`).join("\n\n");
+  return [
+    ...head,
+    "- Only if the full name they say clearly matches one of the candidate names below, confirm that they are verified as a client and you may use that record to help them. Allow for small differences in pronunciation or spelling.",
+    "- If it does not match, do not reveal anything below. Say our team will confirm their file and follow up.",
+    "- Never read out these records before the name matches.",
+    records
+  ].join("\n");
+}
+function callClientNote(conv, transcript, clients, botName) {
+  if (!clients.length) return "";
+  const verified = verifiedClient(conv, clients);
+  if (verified) return `Client record:
+- Verified existing client ${verified.nameEn || verified.name} (client ${verified.code}).`;
+  const team = new Set((conv.meetingTeam ?? []).map((t) => t.name.toLowerCase()));
+  const said = transcript.split("\n").map((l) => l.match(/^\[[^\]]+\]\s*([^:]+):\s*(.*)$/)).filter((m) => !!m && m[1] !== botName && !team.has(m[1].toLowerCase())).slice(0, 12).map((m) => m[2]).join(" ");
+  if (!said) return "";
+  const words = nameTokens(said);
+  const spoken = (c) => [c.name, c.nameEn ?? "", ...c.aliases].some((n) => {
+    const t = nameTokens(n);
+    return t.length >= 2 && t.every((x) => words.some((w) => sameToken(w, x)));
+  });
+  const byPhone = clientsByPhone(clients, conv.clientPhone);
+  const confirmed = byPhone.find(spoken);
+  if (confirmed) return `Client record:
+- The booking number and the name given in the call match existing client ${confirmed.nameEn || confirmed.name} (client ${confirmed.code}).`;
+  const possible = clients.filter(spoken).slice(0, 3);
+  if (possible.length) {
+    return `Client record:
+- Possible existing client, not verified: ${possible.map((c) => `${c.nameEn || c.name} (client ${c.code})`).join(", ")}. Please confirm before sharing any details.`;
+  }
+  return "";
 }
 
 // src/auth.ts
@@ -43681,6 +44009,15 @@ ${c.text}`).join("\n\n");
     ...data.escalateTopics.map((t) => `  - ${t}`),
     `- If the client asks a specific case/fact question that is NOT in the approved knowledge below, do not invent facts \u2014 reply with: [[NO_ANSWER]]`,
     `- Never invent fees, court dates, or legal advice not found in the knowledge below.`,
+    `- Client information is confidential. Never confirm whether another person or company is a client, and never share anyone else's details.`,
+    ...opts.clientRecords?.facts ? [
+      ``,
+      `THIS CLIENT'S OWN VERIFIED RECORD`,
+      opts.clientRecords.facts,
+      `- This person has been verified as an existing client. Use these facts only to answer questions about their own record. If they ask for something not listed here, say our team will check and get back to them.`
+    ] : opts.clientRecords ? [
+      `- If the client says they are already a client of the firm, or asks about their own existing file, case status or registered details, reply with only: [[VERIFY_CLIENT]]. Do not use this for someone describing a new legal problem.`
+    ] : [],
     ``,
     `FIRM RULES`,
     ...rules,
@@ -43729,6 +44066,10 @@ async function askAssistantAi(message, history, data, isFirst, _local, opts = {}
     text = text.slice(intentMatch[0].length).trim();
   }
   const pName = res.provider === "gemini" ? "Google Gemini" : res.provider === "relevance" ? "Relevance AI" : "OpenAI";
+  if (opts.clientRecords && !opts.clientRecords.facts && text.includes("[[VERIFY_CLIENT]]")) {
+    return { kind: "unknown", lang, confidence: 1, routedStaff, inputStyle, understoodIntent, verifyClient: true, reply: "" };
+  }
+  text = text.replace(/\[\[VERIFY_CLIENT\]\]/g, "").trim();
   if (text.includes("[[ESCALATE]]")) {
     return {
       kind: "escalated",
@@ -43853,13 +44194,13 @@ function withDefaults(data) {
     settings
   };
 }
-function reusableReason(text, clientName) {
+function reusableReason(text, clientName2) {
   if (/[\w.+-]+@[\w-]+\.[\w.]+/.test(text)) return "it contains an email address";
   if (/\+?\d[\d\s-]{7,}\d/.test(text)) return "it contains a phone or reference number";
   if (/\b\d{1,2}[/.-]\d{1,2}([/.-]\d{2,4})?\b/.test(text)) return "it contains a date";
   if (/(aed|dhs|درهم)\s?\d|\d[\d,.]*\s?(aed|dhs|درهم)/i.test(text)) return "it contains an amount";
   if (/\b(case|file|ref|invoice)\s*(no\.?|number|#)?\s*\d{2,}/i.test(text)) return "it contains a case or invoice number";
-  const names = clientName.split(/\s+/).filter((n) => n.length >= 3).map((n) => n.toLowerCase());
+  const names = clientName2.split(/\s+/).filter((n) => n.length >= 3).map((n) => n.toLowerCase());
   if (names.some((n) => text.toLowerCase().includes(n))) return "it contains the client's name";
   return null;
 }
@@ -43986,7 +44327,7 @@ var Autopilot = class {
   async reply(conv, text, kind, data, note) {
     const cfg = this.getCfg();
     let delivered = true;
-    let failure = "";
+    let failure2 = "";
     if (!conv.test) {
       const green2 = conv.lineId === GREEN_LINE;
       const held = green2 ? greenAllow(conv.clientPhone) || recentReplyLimit(conv) : "";
@@ -43995,24 +44336,24 @@ var Autopilot = class {
       if (!held && waitMs) await sleep3(waitMs);
       if (held) {
         delivered = false;
-        failure = `Held back for safety: ${held}. Please answer this client yourself.`;
+        failure2 = `Held back for safety: ${held}. Please answer this client yourself.`;
         conv.status = "needs_staff";
       } else if (!lineReady(cfg, conv.lineId)) {
         delivered = false;
-        failure = "Not sent: WhatsApp is not connected on the server.";
+        failure2 = "Not sent: WhatsApp is not connected on the server.";
       } else {
         try {
           await sendText2(cfg, conv.lineId, conv.clientPhone, text);
         } catch (e) {
           delivered = false;
-          failure = `Not sent: ${e.message}`;
+          failure2 = `Not sent: ${e.message}`;
         }
       }
     }
-    this.push(conv, { from: "ai", text, kind, delivered, note: [note, failure].filter(Boolean).join(" \xB7 ") || void 0 });
+    this.push(conv, { from: "ai", text, kind, delivered, note: [note, failure2].filter(Boolean).join(" \xB7 ") || void 0 });
     await this.db.putConversation(conv);
     if (!delivered) {
-      await this.db.log({ level: "error", text: `Reply to ${conv.clientName || conv.clientPhone} failed. ${failure}`, convId: conv.id });
+      await this.db.log({ level: "error", text: `Reply to ${conv.clientName || conv.clientPhone} failed. ${failure2}`, convId: conv.id });
     }
   }
   /** Tells the responsible staff member, by WhatsApp, that a chat needs them. */
@@ -44060,9 +44401,9 @@ var Autopilot = class {
     if (!waiting.length) return null;
     const target = answer.code ? waiting.find((c) => c.approval?.code === answer.code) : waiting.length === 1 ? waiting[0] : void 0;
     if (!target) {
-      const list = waiting.map((c) => `${c.approval?.code}: ${c.clientName || `+${c.clientPhone}`}`).join("\n");
+      const list2 = waiting.map((c) => `${c.approval?.code}: ${c.clientName || `+${c.clientPhone}`}`).join("\n");
       await sendText2(this.getCfg(), msg.lineId, from, `Which call? Reply YES or NO with its number:
-${list}`).catch(() => void 0);
+${list2}`).catch(() => void 0);
       return waiting[0];
     }
     return this.resolveApproval(target.id, answer.yes ? "approve" : "decline", "on WhatsApp");
@@ -44147,6 +44488,17 @@ ${list}`).catch(() => void 0);
       if (!media) await this.tellStaff(conv, data, `${who} sent a ${type} (attachment or voice note).`);
       return;
     }
+    const clients = await knownClients(cfg);
+    if (clients.length) {
+      const step = continueCheck(conv, text, clients);
+      if (step === "stop") {
+        conv.clientCheck = { status: "failed", at: conv.clientCheck.at, lang: conv.clientCheck.lang, tries: conv.clientCheck.tries };
+      } else if (step) {
+        conv.lang = step.check.lang;
+        await this.applyCheck(conv, data, step, false);
+        return;
+      }
+    }
     if (asksWhoAttends(text)) {
       const booked = Boolean(conv.approval || activeMeeting(conv) || conv.pendingSlots?.length || conv.awaitingDetails);
       if (s.zoomVoiceAgent && recallReady(this.getCfg())) {
@@ -44189,14 +44541,14 @@ ${list}`).catch(() => void 0);
       }
       if (fresh && asksForNow(text) && await this.bookNow(conv, data)) return;
       if (fresh && mentionsDayOrTime(text)) {
-        const list = offerText(conv.pendingSlots, lang);
+        const list2 = offerText(conv.pendingSlots, lang);
         await this.reply(
           conv,
           lang === "AR" ? `\u0644\u0627 \u0623\u0633\u062A\u0637\u064A\u0639 \u062A\u0623\u0643\u064A\u062F \u0647\u0630\u0627 \u0627\u0644\u0648\u0642\u062A \u062A\u0644\u0642\u0627\u0626\u064A\u0627\u064B\u060C \u0648\u0633\u064A\u062A\u0648\u0627\u0635\u0644 \u0645\u0639\u0643 \u0641\u0631\u064A\u0642\u0646\u0627 \u0628\u062E\u0635\u0648\u0635\u0647.
 
-${list}` : `I can't confirm that time automatically; our team will get back to you about it.
+${list2}` : `I can't confirm that time automatically; our team will get back to you about it.
 
-${list}`,
+${list2}`,
           "scheduling",
           data
         );
@@ -44213,10 +44565,19 @@ ${list}`,
     const local = askAssistant(text, data, isFirst);
     const aiReady = s.aiEnabled && providerReady(cfg, s.aiProvider);
     this.assignLawyer(conv, data);
+    const verified = verifiedClient(conv, clients);
+    const canCheck = clients.length > 0 && !verified && startCheck(conv, text, lang) !== null;
+    const verifyFirst = async () => {
+      const step = startCheck(conv, text, lang);
+      if (step) await this.applyCheck(conv, data, step, isFirst);
+      return Boolean(step);
+    };
+    if (canCheck && asksAboutRecord(text) && await verifyFirst()) return;
     const askAi = () => askAssistantAi(text, history, data, isFirst, local, {
       caller: this.caller(),
       allowSensitive: s.aiHandlesSensitive,
-      offerCall: this.canOfferCall(conv, data)
+      offerCall: this.canOfferCall(conv, data),
+      clientRecords: verified ? { facts: verifiedFacts(verified, lang) } : canCheck ? {} : void 0
     });
     if (local.kind === "greeting" && !aiReady) {
       await this.reply(conv, local.reply, "greeting", data);
@@ -44239,6 +44600,7 @@ ${list}`,
       if (s.aiHandlesSensitive && aiReady) {
         try {
           const d = await askAi();
+          if (d.verifyClient && await verifyFirst()) return;
           if (d.kind === "ai") {
             await this.reply(conv, d.reply, "ai", data, "Sensitive topic answered by AI");
             conv.status = "needs_staff";
@@ -44306,6 +44668,7 @@ ${list}`,
     if (aiReady) {
       try {
         const d = await askAi();
+        if (d.verifyClient && await verifyFirst()) return;
         if (d.kind === "ai" && !(local.kind === "unknown" && s.autoReplyMode === "taught")) {
           await this.reply(conv, d.reply, "ai", data);
           if (asksCase && concepts.has("#case")) {
@@ -44334,6 +44697,16 @@ ${list}`,
     await this.reply(conv, this.withCallOffer(conv, data, local.reply), "unknown", data);
     conv.status = "needs_staff";
     await this.tellStaff(conv, data, `No approved answer yet: "${text.slice(0, 200)}"`);
+  }
+  async applyCheck(conv, data, step, isFirst) {
+    conv.clientCheck = step.check;
+    const note = step.check.status === "verified" ? "Verified existing client" : "Checking whether this is an existing client";
+    await this.reply(conv, wrapReply(step.reply, step.check.lang, data, isFirst), "qa", data, note);
+    if (step.alert) {
+      this.push(conv, { from: "system", text: step.alert });
+      conv.status = "needs_staff";
+      await this.tellStaff(conv, data, step.alert);
+    }
   }
   /** When the AI cannot help further, offer a Zoom call with the lawyer straight away. */
   withCallOffer(conv, data, reply) {
@@ -44780,7 +45153,11 @@ ${briefText.slice(0, 1200)}` : ""}`
       meetingUrl: conv.zoomJoinUrl ?? "",
       startMs,
       botName: `${data.settings.assistantName} (AI)`,
-      instructions: receptionistInstructions(data, conv, label, { afterHours: opts.afterHours, lawyerAway: opts.lawyerAway }),
+      instructions: receptionistInstructions(data, conv, label, {
+        afterHours: opts.afterHours,
+        lawyerAway: opts.lawyerAway,
+        clientCheck: callClientBrief(conv, await knownClients(this.getCfg()))
+      }),
       convId: conv.id
     });
     conv.recallGreeted = void 0;
@@ -44815,15 +45192,15 @@ ${briefText.slice(0, 1200)}` : ""}`
   }
   greeting = /* @__PURE__ */ new Set();
   /** Someone joined a Zoom call with the AI receptionist: the AI speaks first. */
-  async receptionistJoin(join4) {
+  async receptionistJoin(join5) {
     const cfg = this.getCfg();
     const data = await this.training();
-    if (join4.name === `${data.settings.assistantName} (AI)`.slice(0, 100)) return;
-    if (join4.convId !== "receptionist-test") {
-      const conv = await this.db.getConversation(join4.convId);
-      if (conv?.recallBotId === join4.botId && conv.meetingTeam?.length) {
-        await this.announceTeam(join4.convId);
-        const who = join4.name.trim().toLowerCase();
+    if (join5.name === `${data.settings.assistantName} (AI)`.slice(0, 100)) return;
+    if (join5.convId !== "receptionist-test") {
+      const conv = await this.db.getConversation(join5.convId);
+      if (conv?.recallBotId === join5.botId && conv.meetingTeam?.length) {
+        await this.announceTeam(join5.convId);
+        const who = join5.name.trim().toLowerCase();
         const member = conv.meetingTeam.some((t) => {
           const n = t.name.toLowerCase();
           return who && (who === n || who.split(/\s+/)[0] === n.split(/\s+/)[0]);
@@ -44831,14 +45208,14 @@ ${briefText.slice(0, 1200)}` : ""}`
         if (member) return;
       }
     }
-    if (this.greeting.has(join4.botId)) return;
-    this.greeting.add(join4.botId);
-    const test = join4.convId === "receptionist-test";
+    if (this.greeting.has(join5.botId)) return;
+    this.greeting.add(join5.botId);
+    const test = join5.convId === "receptionist-test";
     if (!test) {
-      const claimed = await this.withLock(join4.convId, async () => {
-        const conv = await this.db.getConversation(join4.convId);
-        if (!conv || conv.recallBotId !== join4.botId || conv.recallGreeted === join4.botId) return false;
-        conv.recallGreeted = join4.botId;
+      const claimed = await this.withLock(join5.convId, async () => {
+        const conv = await this.db.getConversation(join5.convId);
+        if (!conv || conv.recallBotId !== join5.botId || conv.recallGreeted === join5.botId) return false;
+        conv.recallGreeted = join5.botId;
         await this.db.putConversation(conv);
         return true;
       });
@@ -44846,12 +45223,12 @@ ${briefText.slice(0, 1200)}` : ""}`
       await this.db.flush();
     }
     try {
-      await greetClient(cfg, join4.botId);
+      await greetClient(cfg, join5.botId);
     } catch (e) {
       await this.db.log({
         level: "warning",
         text: `The AI receptionist could not greet the client first: ${e.message}`,
-        convId: test ? void 0 : join4.convId
+        convId: test ? void 0 : join5.convId
       });
     }
   }
@@ -45131,20 +45508,23 @@ ${notes.slice(0, 1500)}`);
     ]);
     const notes = res.reply.trim();
     if (!notes) throw new Error("The AI returned empty notes.");
-    return notes;
+    const record = callClientNote(conv, transcript, await knownClients(cfg), `${s.assistantName} (AI)`.slice(0, 100));
+    return record ? `${notes}
+
+${record}` : notes;
   }
   botCache = /* @__PURE__ */ new Map();
   /** Every booked Zoom call, with the AI receptionist's live status for current ones. */
   async meetings() {
     const cfg = this.getCfg();
     const now = Date.now();
-    const list = [];
+    const list2 = [];
     const bots = await this.earlierBots();
     const origin = recallReady(cfg) ? await publicOrigin(cfg) : "";
     for (const c of await this.db.listConversations()) {
       if (c.test) continue;
       for (const p of this.historyOf(c, bots)) {
-        list.push({
+        list2.push({
           convId: c.id,
           clientName: c.clientName || `+${c.clientPhone}`,
           clientPhone: c.clientPhone,
@@ -45184,7 +45564,7 @@ ${notes.slice(0, 1500)}`);
       }
       const aiLeft = ai && ["call_ended", "recording_done", "done", "analysis_done", "media_expired", "fatal"].includes(ai.code);
       const phase = aiLeft && ai?.code !== "fatal" || now > end + 15 * 6e4 || aiLeft && now > start + 5 * 6e4 ? "ended" : now < start - 5 * 6e4 ? "upcoming" : "live";
-      list.push({
+      list2.push({
         convId: c.id,
         clientName: c.clientName || `+${c.clientPhone}`,
         clientPhone: c.clientPhone,
@@ -45202,7 +45582,7 @@ ${notes.slice(0, 1500)}`);
         ...c.meetingBrief ?? {}
       });
     }
-    return list.sort((a, b) => Date.parse(a.start) - Date.parse(b.start));
+    return list2.sort((a, b) => Date.parse(a.start) - Date.parse(b.start));
   }
   /** After a booked Zoom call ends, copies Zoom's AI Companion summary into the chat and sends it to staff. */
   async collectMeetingSummaries() {
@@ -45590,10 +45970,10 @@ function createApiHandler(getEnv) {
       if (!recallReady(cfg) || !safeEqual(url.searchParams.get("token") ?? "", recallWebhookToken(cfg))) {
         return sendText(res, 401, "Unauthorized.");
       }
-      const join4 = fromRecallWebhook(await readJson(req, 2e5).catch(() => null));
-      if (join4) {
+      const join5 = fromRecallWebhook(await readJson(req, 2e5).catch(() => null));
+      if (join5) {
         await ap.db.refresh().catch(() => void 0);
-        await ap.receptionistJoin(join4).catch(() => void 0);
+        await ap.receptionistJoin(join5).catch(() => void 0);
         await ap.db.flush().catch(() => void 0);
       }
       return sendText(res, 200, "OK");
@@ -45943,7 +46323,7 @@ function createApiHandler(getEnv) {
           meetingUrl: m.joinUrl,
           startMs: now,
           botName: `${data.settings.assistantName} (AI)`,
-          instructions: receptionistInstructions(data, fake, "now"),
+          instructions: receptionistInstructions(data, fake, "now", { clientCheck: callClientBrief(fake, await knownClients(cfg)) }),
           convId: fake.id
         });
         await ap.db.log({ level: "info", text: "AI receptionist test call started from the Connections page." });
@@ -46059,8 +46439,8 @@ function createApiHandler(getEnv) {
         }
       }
       if (path === "/api/autopilot/conversations" && method === "GET") {
-        const list = (await ap.db.listConversations()).filter((c) => c.lineId !== MEETING_LINE);
-        return sendJson(res, 200, { conversations: list.map(summary) });
+        const list2 = (await ap.db.listConversations()).filter((c) => c.lineId !== MEETING_LINE);
+        return sendJson(res, 200, { conversations: list2.map(summary) });
       }
       const fileMatch = path.match(/^\/api\/autopilot\/files\/([^/]+)$/);
       if (fileMatch && method === "GET") {
@@ -46144,6 +46524,22 @@ function createApiHandler(getEnv) {
           await ap.db.flush().catch(() => void 0);
         }
         return sendJson(res, 200, { meetings: await ap.meetings() });
+      }
+      if (path === "/api/clients" && method === "GET") {
+        try {
+          return sendJson(res, 200, await clientBook(cfg, true));
+        } catch (e) {
+          return sendJson(res, 500, { error: e.message });
+        }
+      }
+      if (path === "/api/clients" && method === "PUT") {
+        const b = await readJson(req, 4e6);
+        const clients = cleanClients(b.clients);
+        if (!clients.length) return sendJson(res, 400, { error: "No clients were found in that spreadsheet." });
+        const source = typeof b.source === "string" ? b.source.slice(0, 200) : "";
+        const book = await saveClientBook(cfg, clients, source);
+        await ap.db.log({ level: "success", text: `Imported ${clients.length} confidential client records.` });
+        return sendJson(res, 200, book);
       }
       if (path === "/api/autopilot/meetings/transcript" && method === "POST") {
         const b = await readJson(req, 2e3);

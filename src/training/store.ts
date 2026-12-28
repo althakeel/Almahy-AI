@@ -693,6 +693,8 @@ export interface Decision {
   matchedAnswer?: string;
   /** For AI replies: the message without greeting and signature */
   body?: string;
+  /** The client asked about their own records and must be verified first. */
+  verifyClient?: boolean;
   /** Which WhatsApp line & single staff member this chat is routed to */
   routedStaff?: {
     lineLabel: string;

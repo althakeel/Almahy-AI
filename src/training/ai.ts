@@ -322,6 +322,8 @@ export interface PromptOptions {
   allowSensitive?: boolean;
   /** A Zoom call with the team can be set up straight away, so offer one when the AI cannot fully help. */
   offerCall?: boolean;
+  /** The firm's client records are loaded. `facts` is this client's own record, only once verified. */
+  clientRecords?: { facts?: string };
 }
 
 export function buildAiPrompt(
@@ -399,6 +401,19 @@ export function buildAiPrompt(
     ...data.escalateTopics.map((t) => `  - ${t}`),
     `- If the client asks a specific case/fact question that is NOT in the approved knowledge below, do not invent facts — reply with: [[NO_ANSWER]]`,
     `- Never invent fees, court dates, or legal advice not found in the knowledge below.`,
+    `- Client information is confidential. Never confirm whether another person or company is a client, and never share anyone else's details.`,
+    ...(opts.clientRecords?.facts
+      ? [
+          ``,
+          `THIS CLIENT'S OWN VERIFIED RECORD`,
+          opts.clientRecords.facts,
+          `- This person has been verified as an existing client. Use these facts only to answer questions about their own record. If they ask for something not listed here, say our team will check and get back to them.`,
+        ]
+      : opts.clientRecords
+      ? [
+          `- If the client says they are already a client of the firm, or asks about their own existing file, case status or registered details, reply with only: [[VERIFY_CLIENT]]. Do not use this for someone describing a new legal problem.`,
+        ]
+      : []),
     ``,
     `FIRM RULES`,
     ...rules,
@@ -470,6 +485,11 @@ export async function askAssistantAi(
       : res.provider === 'relevance'
       ? 'Relevance AI'
       : 'OpenAI';
+
+  if (opts.clientRecords && !opts.clientRecords.facts && text.includes('[[VERIFY_CLIENT]]')) {
+    return { kind: 'unknown', lang, confidence: 1, routedStaff, inputStyle, understoodIntent, verifyClient: true, reply: '' };
+  }
+  text = text.replace(/\[\[VERIFY_CLIENT\]\]/g, '').trim();
 
   if (text.includes('[[ESCALATE]]')) {
     return {

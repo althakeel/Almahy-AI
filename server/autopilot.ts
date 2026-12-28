@@ -3,6 +3,8 @@ import { googleReady, recallReady, zoomReady } from './config';
 import { botConversation, botState, botTranscript, pastBots, dismissBot, greetClient, publicOrigin, receptionistInstructions, scheduleReceptionist, teamLink, tellTeamJoined } from './recall';
 import type { RecallJoin, TranscriptLine } from './recall';
 import { loadTranscript, mongoReady, saveTranscript } from './mongo';
+import { asksAboutRecord, callClientBrief, callClientNote, continueCheck, knownClients, startCheck, verifiedClient, verifiedFacts } from './clients';
+import type { CheckStep } from './clients';
 import { Storage } from './storage';
 import { callProvider, providerReady } from './providers';
 import { downloadIncoming, lineReady, markRead, notifyStaff, sendFile, sendText } from './whatsapp';
@@ -503,6 +505,18 @@ export class Autopilot {
       return;
     }
 
+    const clients = await knownClients(cfg);
+    if (clients.length) {
+      const step = continueCheck(conv, text, clients);
+      if (step === 'stop') {
+        conv.clientCheck = { status: 'failed', at: conv.clientCheck!.at, lang: conv.clientCheck!.lang, tries: conv.clientCheck!.tries };
+      } else if (step) {
+        conv.lang = step.check.lang;
+        await this.applyCheck(conv, data, step, false);
+        return;
+      }
+    }
+
     if (asksWhoAttends(text)) {
       const booked = Boolean(conv.approval || activeMeeting(conv) || conv.pendingSlots?.length || conv.awaitingDetails);
       if (s.zoomVoiceAgent && recallReady(this.getCfg())) {
@@ -583,11 +597,21 @@ export class Autopilot {
     const aiReady = s.aiEnabled && providerReady(cfg, s.aiProvider);
     this.assignLawyer(conv, data);
 
+    const verified = verifiedClient(conv, clients);
+    const canCheck = clients.length > 0 && !verified && startCheck(conv, text, lang) !== null;
+    const verifyFirst = async () => {
+      const step = startCheck(conv, text, lang);
+      if (step) await this.applyCheck(conv, data, step, isFirst);
+      return Boolean(step);
+    };
+    if (canCheck && asksAboutRecord(text) && (await verifyFirst())) return;
+
     const askAi = () =>
       askAssistantAi(text, history, data, isFirst, local, {
         caller: this.caller(),
         allowSensitive: s.aiHandlesSensitive,
         offerCall: this.canOfferCall(conv, data),
+        clientRecords: verified ? { facts: verifiedFacts(verified, lang) } : canCheck ? {} : undefined,
       });
 
     if (local.kind === 'greeting' && !aiReady) {
@@ -616,6 +640,7 @@ export class Autopilot {
       if (s.aiHandlesSensitive && aiReady) {
         try {
           const d = await askAi();
+          if (d.verifyClient && (await verifyFirst())) return;
           if (d.kind === 'ai') {
             await this.reply(conv, d.reply, 'ai', data, 'Sensitive topic answered by AI');
             conv.status = 'needs_staff';
@@ -704,6 +729,7 @@ export class Autopilot {
     if (aiReady) {
       try {
         const d = await askAi();
+        if (d.verifyClient && (await verifyFirst())) return;
         if (d.kind === 'ai' && !(local.kind === 'unknown' && s.autoReplyMode === 'taught')) {
           await this.reply(conv, d.reply, 'ai', data);
           if (asksCase && concepts.has('#case')) {
@@ -734,6 +760,17 @@ export class Autopilot {
     await this.reply(conv, this.withCallOffer(conv, data, local.reply), 'unknown', data);
     conv.status = 'needs_staff';
     await this.tellStaff(conv, data, `No approved answer yet: "${text.slice(0, 200)}"`);
+  }
+
+  private async applyCheck(conv: Conversation, data: TrainingData, step: CheckStep, isFirst: boolean) {
+    conv.clientCheck = step.check;
+    const note = step.check.status === 'verified' ? 'Verified existing client' : 'Checking whether this is an existing client';
+    await this.reply(conv, wrapReply(step.reply, step.check.lang, data, isFirst), 'qa', data, note);
+    if (step.alert) {
+      this.push(conv, { from: 'system', text: step.alert });
+      conv.status = 'needs_staff';
+      await this.tellStaff(conv, data, step.alert);
+    }
   }
 
   /** When the AI cannot help further, offer a Zoom call with the lawyer straight away. */
@@ -1259,7 +1296,11 @@ export class Autopilot {
       meetingUrl: conv.zoomJoinUrl ?? '',
       startMs,
       botName: `${data.settings.assistantName} (AI)`,
-      instructions: receptionistInstructions(data, conv, label, { afterHours: opts.afterHours, lawyerAway: opts.lawyerAway }),
+      instructions: receptionistInstructions(data, conv, label, {
+        afterHours: opts.afterHours,
+        lawyerAway: opts.lawyerAway,
+        clientCheck: callClientBrief(conv, await knownClients(this.getCfg())),
+      }),
       convId: conv.id,
     });
     conv.recallGreeted = undefined;
@@ -1637,7 +1678,8 @@ export class Autopilot {
     ]);
     const notes = res.reply.trim();
     if (!notes) throw new Error('The AI returned empty notes.');
-    return notes;
+    const record = callClientNote(conv, transcript, await knownClients(cfg), `${s.assistantName} (AI)`.slice(0, 100));
+    return record ? `${notes}\n\n${record}` : notes;
   }
 
   private botCache = new Map<string, { at: number; state: NonNullable<MeetingInfo['ai']> }>();

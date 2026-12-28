@@ -715,6 +715,11 @@ export function InboxSection({
                     {conv.clientName || 'Client'}{' '}
                     {conv.clientPhone && <span className="text-[13px] text-[#667781]">+{conv.clientPhone}</span>}
                   </p>
+                  {conv.clientCheck?.status === 'verified' && (
+                    <p className="truncate text-[12.5px] font-medium text-[#008069]">
+                      Verified client {conv.clientCheck.code} · {conv.clientCheck.label}
+                    </p>
+                  )}
                   {lawyers.includes(conv.staffName) && (
                     <p className="truncate text-[12.5px] text-[#667781]">
                       {conv.lineLabel} · {conv.staffName}

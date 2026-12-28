@@ -4,6 +4,8 @@ import type {
   ActivityEntry,
   AutopilotStatus,
   CheckResult,
+  ClientBook,
+  ClientRecord,
   ConnectionField,
   Conversation,
   ConversationSummary,
@@ -96,6 +98,9 @@ export const autopilotApi = {
   simulate: (text: string, routeId?: string, phone?: string) =>
     call<Conversation>('/api/autopilot/simulate', post({ text, routeId, phone, name: 'Test client' })),
   check: () => call<{ results: CheckResult[] }>('/api/autopilot/check', post({})).then((r) => r.results),
+  clients: () => call<ClientBook>('/api/clients'),
+  importClients: (clients: ClientRecord[], source: string) =>
+    call<ClientBook>('/api/clients', { method: 'PUT', body: JSON.stringify({ clients, source }) }),
 };
 
 export const connectionsApi = {

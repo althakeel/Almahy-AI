@@ -113,6 +113,51 @@ export interface Slot {
   label: string;
 }
 
+/** One client from the firm's records. Kept on the server and shown only to staff. */
+export interface ClientRecord {
+  code: string;
+  kind: 'person' | 'company';
+  name: string;
+  nameEn?: string;
+  phones: string[];
+  emails: string[];
+  /** Emirates ID, passport, trade licence or tax number. */
+  ids: string[];
+  /** Other names this client is known by, such as a company's manager. */
+  aliases: string[];
+  /** Remaining details, labelled as in the spreadsheet. */
+  details: Record<string, string>;
+  notes?: string;
+  files: ClientFile[];
+}
+
+export interface ClientFile {
+  ref: string;
+  kind: string;
+  subject: string;
+  details: Record<string, string>;
+}
+
+export interface ClientBook {
+  updatedAt: string;
+  source: string;
+  clients: ClientRecord[];
+}
+
+export interface ClientCheck {
+  status: 'name' | 'proof' | 'verified' | 'failed';
+  at: string;
+  lang: Lang;
+  /** What the client asked for before verification started. */
+  question?: string;
+  /** The name they gave while verification is in progress. */
+  given?: string;
+  tries: number;
+  code?: string;
+  /** Registered name, for staff. */
+  label?: string;
+}
+
 export type ConvStatus = 'ai' | 'needs_staff' | 'staff' | 'booked';
 
 /** A Zoom call waiting for the lawyer to accept before the link is created. */
@@ -166,6 +211,8 @@ export interface Conversation {
   meetingHistory?: PastMeeting[];
   /** Team members who opened the team link for the current meeting. */
   meetingTeam?: { name: string; at: string; told?: boolean }[];
+  /** Whether this person was checked against the firm's confidential client records. */
+  clientCheck?: ClientCheck;
   meetingStartsAt?: string;
   zoomJoinUrl?: string;
   summaryCheckedAt?: string;

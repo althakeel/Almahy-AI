@@ -39,6 +39,7 @@ import { RelevanceSync, agentUrl, listAgents, pushAgent, relevanceReady } from '
 import { RelevanceInbox } from './relevanceInbox';
 import { Storage, type StateName, type StateRemote } from './storage';
 import { createLive } from './realtime';
+import { cleanClients, clientBook, knownClients, callClientBrief, saveClientBook } from './clients';
 import { Autopilot, withDefaults } from './autopilot';
 import { TEAM_NAME, syncStaffNumbers, type AiProvider, type TrainingData } from '../src/training/store';
 import type { ApiMessage } from '../src/training/ai';
@@ -702,7 +703,7 @@ export function createApiHandler(getEnv: () => Env): ApiHandler {
           meetingUrl: m.joinUrl,
           startMs: now,
           botName: `${data.settings.assistantName} (AI)`,
-          instructions: receptionistInstructions(data, fake, 'now'),
+          instructions: receptionistInstructions(data, fake, 'now', { clientCheck: callClientBrief(fake, await knownClients(cfg)) }),
           convId: fake.id,
         });
         await ap.db.log({ level: 'info', text: 'AI receptionist test call started from the Connections page.' });
@@ -922,6 +923,24 @@ export function createApiHandler(getEnv: () => Env): ApiHandler {
           await ap.db.flush().catch(() => undefined);
         }
         return sendJson(res, 200, { meetings: await ap.meetings() });
+      }
+
+      if (path === '/api/clients' && method === 'GET') {
+        try {
+          return sendJson(res, 200, await clientBook(cfg, true));
+        } catch (e) {
+          return sendJson(res, 500, { error: (e as Error).message });
+        }
+      }
+
+      if (path === '/api/clients' && method === 'PUT') {
+        const b = await readJson<{ clients?: unknown; source?: unknown }>(req, 4_000_000);
+        const clients = cleanClients(b.clients);
+        if (!clients.length) return sendJson(res, 400, { error: 'No clients were found in that spreadsheet.' });
+        const source = typeof b.source === 'string' ? b.source.slice(0, 200) : '';
+        const book = await saveClientBook(cfg, clients, source);
+        await ap.db.log({ level: 'success', text: `Imported ${clients.length} confidential client records.` });
+        return sendJson(res, 200, book);
       }
 
       if (path === '/api/autopilot/meetings/transcript' && method === 'POST') {
